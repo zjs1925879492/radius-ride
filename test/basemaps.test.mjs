@@ -32,7 +32,7 @@ function createCanvasHarness(t) {
   const context = {
     setTransform() {}, fillRect() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, fill() {}, setLineDash() {},
     drawImage(image) { draws.push(new URL(image.src).searchParams.get('LAYER')); },
-    stroke() { if (this.strokeStyle === '#d6fa6a' && this.lineWidth === 3.75) draws.push('route'); },
+    stroke() { if (this.strokeStyle === '#b94724' && this.lineWidth === 4) draws.push('route'); },
     arc(x, y) { draws.push([x, y]); },
   };
   const canvas = { getContext: () => context, addEventListener() {} };

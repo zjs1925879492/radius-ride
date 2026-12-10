@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="半径骑行" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="骑个圈" xmlns="http://www.topografix.com/GPX/1/1">
   <trk>
-    <name>半径骑行 1000 m</name>
+    <name>骑个圈 1000 m</name>
     <trkseg>
       <trkpt lat="32.07149200" lon="118.78002410"/>
       <trkpt lat="32.07151450" lon="118.78018270"/>

@@ -117,7 +117,7 @@ export function createMap(canvas, onPick, onBasemap) {
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    context.fillStyle = '#17262c';
+    context.fillStyle = '#eee9da';
     context.fillRect(0, 0, width, height);
     const world = tileSize * 2 ** zoom;
     const [viewX, viewY] = project(view, world);
@@ -130,7 +130,7 @@ export function createMap(canvas, onPick, onBasemap) {
     };
     if (scene.live) drawTiles(world, left, top, width, height);
     else {
-      context.strokeStyle = '#22363d';
+      context.strokeStyle = '#dfd7c6';
       context.lineWidth = 1;
       context.beginPath();
       for (let x = ((-left % 32) + 32) % 32; x < width; x += 32) { context.moveTo(x, 0); context.lineTo(x, height); }
@@ -157,10 +157,10 @@ export function createMap(canvas, onPick, onBasemap) {
       else context.lineTo(...point);
     }
     context.closePath();
-    context.fillStyle = '#6acdc21d';
+    context.fillStyle = '#b5936120';
     context.fill();
     context.setLineDash([5, 6]);
-    context.strokeStyle = '#82d4c8';
+    context.strokeStyle = '#716551';
     context.lineWidth = 1.65;
     context.stroke();
     context.setLineDash([]);
@@ -169,25 +169,25 @@ export function createMap(canvas, onPick, onBasemap) {
       context.moveTo(...screen(a));
       context.lineTo(...screen(b));
     }
-    context.strokeStyle = '#66838c';
+    context.strokeStyle = '#7c877a';
     context.lineWidth = 1.7;
     context.stroke();
     if (scene.route.length) {
-      line(scene.route, '#172725', 7.5);
-      line(scene.route, '#d6fa6a', 3.75);
+      line(scene.route, '#fffaf0', 8);
+      line(scene.route, '#b94724', 4);
     }
     context.beginPath();
     context.moveTo(cx - 5, cy); context.lineTo(cx + 5, cy);
     context.moveTo(cx, cy - 5); context.lineTo(cx, cy + 5);
-    context.strokeStyle = '#e3f9f5';
+    context.strokeStyle = '#524736';
     context.lineWidth = 2;
     context.stroke();
     if (scene.route.length) {
       context.beginPath();
       context.arc(...screen(scene.route[0]), 5, 0, 2 * Math.PI);
-      context.fillStyle = '#172725';
+      context.fillStyle = '#fffaf0';
       context.fill();
-      context.strokeStyle = '#d6fa6a';
+      context.strokeStyle = '#b94724';
       context.lineWidth = 2.5;
       context.stroke();
     }

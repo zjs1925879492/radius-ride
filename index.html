@@ -4,71 +4,88 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="限定直线半径，寻找不重复路段的骑行闭环。">
-  <title>半径骑行 · 一公里挑战</title>
+  <title>骑个圈 · 骑行闭环规划</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"></span>半径骑行</div>
-    <span id="data-label" class="data-label">OpenStreetMap 路网</span>
-  </header>
   <main>
-    <div class="heading">
-      <h1>一公里能骑多远？</h1>
-      <p>在一个圆里绕回起点。同一段路只骑一次，换方向或车道也算重复。</p>
-    </div>
-    <div class="layout">
-      <section class="map-wrap" aria-label="路线地图">
-        <canvas id="map" aria-label="骑行路线与挑战半径。真实路网模式可以在地图上选中心。" role="img"></canvas>
-        <div id="map-key" class="map-key"><i></i>候选路线 <i></i>半径边界</div>
-        <div id="basemap-controls" class="basemap-controls">
-          <select id="basemap-provider" aria-label="底图">
-            <option value="tdt">天地图矢量</option>
-            <option value="tdtimg">天地图影像</option>
-            <option value="topo" selected>OpenTopoMap</option>
-            <option value="osm">OpenStreetMap</option>
-          </select>
-          <button id="basemap-settings" type="button">天地图 Key</button>
+    <header class="masthead">
+      <h1><span class="brand-mark" aria-hidden="true"></span>骑个圈</h1>
+      <p>选个中心和半径，找一条每段路只走一次的骑行闭环。</p>
+    </header>
+    <div class="workspace">
+      <section class="settings" aria-labelledby="settings-heading">
+        <h2 id="settings-heading">规划这一圈</h2>
+        <div class="modes" role="group" aria-label="路网来源">
+          <button type="button" id="demo" aria-pressed="false">模拟路网</button>
+          <button type="button" id="live" aria-pressed="true">真实路网</button>
         </div>
-        <p id="basemap-notice" class="basemap-notice" role="status" hidden></p>
-        <div class="zoom" aria-label="地图缩放">
-          <button id="zoom-in" type="button" aria-label="放大">+</button>
-          <button id="zoom-out" type="button" aria-label="缩小">−</button>
-          <button id="fit" type="button" aria-label="回到挑战中心" title="回到挑战中心">◎</button>
-        </div>
-        <span id="attribution" class="attribution">路网 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></span>
+        <form id="settings">
+          <div class="radius">
+            <label class="radius-label" for="radius">直线半径</label>
+            <output id="radius-value" for="radius">1,000 m</output>
+            <input id="radius" type="range" min="250" max="2000" step="50" value="1000">
+            <div class="range-limits"><span>250 m</span><span>2,000 m</span></div>
+          </div>
+          <div id="coordinates" class="coordinates">
+            <button id="pick" class="secondary" type="button" aria-pressed="false">在地图上选中心</button>
+            <details id="coordinate-fields">
+              <summary>手动输入坐标</summary>
+              <div class="coordinate-fields">
+                <label>纬度<input id="lat" type="number" step="any" min="-84" max="84" required value="32.071492"></label>
+                <label>经度<input id="lon" type="number" step="any" min="-180" max="180" required value="118.7800241"></label>
+              </div>
+            </details>
+          </div>
+          <button class="primary" id="generate" type="submit">寻找闭环</button>
+        </form>
+        <p id="status" role="status" aria-live="polite">正在准备真实路网…</p>
+        <p class="route-rule">掉头或换车道仍算经过同一段路。</p>
       </section>
-      <aside aria-label="挑战设置与结果">
-        <section class="panel result" aria-labelledby="result-heading">
-          <h2 id="result-heading">当前最佳候选</h2>
-          <div class="score"><strong id="distance">—</strong><span>km</span></div>
-          <dl>
+
+      <section class="route-view" aria-labelledby="map-heading">
+        <header class="map-bar">
+          <div class="map-title">
+            <h2 id="map-heading">路线地图</h2>
+            <span id="data-label" class="data-label">OpenStreetMap 路网</span>
+          </div>
+          <div id="basemap-controls" class="basemap-controls">
+            <select id="basemap-provider" aria-label="底图">
+              <option value="tdt">天地图矢量</option>
+              <option value="tdtimg">天地图影像</option>
+              <option value="topo" selected>OpenTopoMap</option>
+              <option value="osm">OpenStreetMap</option>
+            </select>
+            <button id="basemap-settings" class="secondary" type="button">天地图 Key</button>
+          </div>
+        </header>
+        <div class="map-wrap">
+          <canvas id="map" aria-label="骑行路线与挑战半径。真实路网模式可以在地图上选中心。" role="img"></canvas>
+          <p id="basemap-notice" class="basemap-notice" role="status" hidden></p>
+          <div class="map-key" aria-label="图例">
+            <span><i aria-hidden="true"></i>候选路线</span>
+            <span><i aria-hidden="true"></i>半径边界</span>
+          </div>
+          <div class="zoom" role="group" aria-label="地图缩放">
+            <button id="zoom-in" type="button" aria-label="放大">+</button>
+            <button id="zoom-out" type="button" aria-label="缩小">−</button>
+            <button id="fit" type="button" aria-label="回到挑战中心" title="回到挑战中心">◎</button>
+          </div>
+          <span id="attribution" class="attribution">路网 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></span>
+        </div>
+        <section class="result" aria-labelledby="result-heading">
+          <div>
+            <h2 id="result-heading">最佳路线</h2>
+            <div class="score"><strong id="distance">—</strong><span>km</span></div>
+          </div>
+          <dl class="route-stats">
             <div><dt>最远离中心</dt><dd id="farthest">—</dd></div>
             <div><dt>重复路段</dt><dd id="repeat">—</dd></div>
             <div><dt>闭环</dt><dd id="loop">—</dd></div>
           </dl>
+          <button class="secondary" type="button" id="download" disabled>导出 GPX</button>
         </section>
-        <section class="panel settings" aria-labelledby="settings-heading">
-          <h2 id="settings-heading">挑战设置</h2>
-          <div class="modes" role="group" aria-label="路网来源">
-            <button type="button" id="demo" aria-pressed="false">模拟路网</button>
-            <button type="button" id="live" aria-pressed="true">真实路网</button>
-          </div>
-          <form id="settings">
-            <div id="coordinates" class="coordinates">
-              <label>纬度<input id="lat" type="number" step="any" min="-84" max="84" required value="32.071492"></label>
-              <label>经度<input id="lon" type="number" step="any" min="-180" max="180" required value="118.7800241"></label>
-              <button id="pick" class="small-button" type="button" aria-pressed="false">在地图上选中心</button>
-            </div>
-            <label class="radius-label" for="radius">直线半径 <output id="radius-value" for="radius">1,000 m</output></label>
-            <input id="radius" type="range" min="250" max="2000" step="50" value="1000">
-            <div class="range-limits"><span>250 m</span><span>2,000 m</span></div>
-            <button class="primary" id="generate" type="submit">寻找闭环</button>
-          </form>
-          <button class="download" type="button" id="download" disabled>导出 GPX</button>
-          <p id="status" role="status" aria-live="polite">正在准备真实路网…</p>
-        </section>
-      </aside>
+      </section>
     </div>
   </main>
   <dialog id="basemap-dialog" class="basemap-dialog" aria-labelledby="basemap-dialog-title">

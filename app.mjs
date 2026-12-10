@@ -268,9 +268,16 @@ async function findLoop() {
 }
 
 byId('settings').addEventListener('submit', event => { event.preventDefault(); findLoop(); });
+byId('settings').addEventListener('invalid', event => {
+  if (event.target === latInput || event.target === lonInput) byId('coordinate-fields').open = true;
+}, true);
 byId('demo').addEventListener('click', () => setMode('demo'));
 byId('live').addEventListener('click', () => setMode('live'));
-byId('pick').addEventListener('click', () => setPicking(byId('pick').getAttribute('aria-pressed') === 'false'));
+byId('pick').addEventListener('click', () => {
+  const picking = byId('pick').getAttribute('aria-pressed') === 'false';
+  setPicking(picking);
+  if (picking) byId('map').scrollIntoView({ block: 'nearest' });
+});
 byId('zoom-in').addEventListener('click', () => map.zoomBy(1));
 byId('zoom-out').addEventListener('click', () => map.zoomBy(-1));
 byId('fit').addEventListener('click', () => map.fit());

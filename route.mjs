@@ -326,5 +326,5 @@ export function solve(graph, { seed = 1, budget = 1000, attempts = 32 } = {}) {
 
 export function toGpx(result, radius) {
   const points = result.points.map(point => `      <trkpt lat="${point.lat.toFixed(8)}" lon="${point.lon.toFixed(8)}"/>`).join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="半径骑行" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk>\n    <name>半径骑行 ${radius} m</name>\n    <trkseg>\n${points}\n    </trkseg>\n  </trk>\n</gpx>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="骑个圈" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk>\n    <name>骑个圈 ${radius} m</name>\n    <trkseg>\n${points}\n    </trkseg>\n  </trk>\n</gpx>\n`;
 }

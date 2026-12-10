@@ -1,4 +1,4 @@
-# 半径骑行
+# 骑个圈
 
 选一个中心，在指定直线半径内找一条能回到起点、每段路最多通过一次的骑行路线。原型使用浏览器内的路线计算和可下载的 GPX。
 
@@ -20,7 +20,7 @@ python -m http.server 8765 --bind 127.0.0.1
 
 - 底图可在天地图矢量、天地图影像、OpenTopoMap 和 OpenStreetMap 之间切换。天地图使用 Web Mercator WMTS 的 `vec_w` 与 `cva_w`，或 `img_w` 与 `cia_w`，按底图、注记、路线的顺序绘制。挑战路线仍由 OpenStreetMap 路网计算，底图切换时继续显示。
 - 配有天地图浏览器端 Key 时默认使用天地图矢量。缺少配置时从 OpenTopoMap 启动。首屏遇到三次底图瓦片失败或 12 秒仍无底图时，会自动切换一次。两种底图都失败时仍可查看路线和半径。
-- 半径骑行的浏览器端 Key 应在天地图控制台授权 `radius-ride.pages.dev` 和 `zjs1925879492.github.io`。两个正式站点读取 Cloudflare Pages 上的 `/map-config.json`，格式为 `{"tiandituKey":"浏览器端 Key"}`。浏览器直接请求天地图瓦片，此配置对访客可读，请只配用域名授权的浏览器端 Key。这个运行配置随 Cloudflare 部署提供，独立于 Git 中的站点文件。
+- 骑个圈的浏览器端 Key 应在天地图控制台授权 `radius-ride.pages.dev` 和 `zjs1925879492.github.io`。两个正式站点读取 Cloudflare Pages 上的 `/map-config.json`，格式为 `{"tiandituKey":"浏览器端 Key"}`。浏览器直接请求天地图瓦片，此配置对访客可读，请只配用域名授权的浏览器端 Key。这个运行配置随 Cloudflare 部署提供，独立于 Git 中的站点文件。
 - 「天地图 Key」可验证并保存本浏览器的自定义 Key。若要在本机 HTTP 预览中预配，可在项目根目录放置 `map-config.json`，并为本机预览来源取得授权。离线 HTML 通过设置面板输入自定义 Key。
 
 ## 静态站点发布
