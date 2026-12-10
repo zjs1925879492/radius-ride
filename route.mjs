@@ -4,6 +4,10 @@ const commonRoads = new Set(['cycleway', 'residential', 'living_street', 'unclas
 const excludedRoads = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'steps', 'construction', 'proposed', 'raceway']);
 const allowed = new Set(['yes', 'designated', 'permissive', 'official']);
 const denied = new Set(['no', 'private', 'customers', 'delivery', 'destination', 'permit', 'use_sidepath', 'dismount', 'agricultural', 'forestry']);
+const carriagewayTypes = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'road']);
+const parallelCosine = Math.cos(18 * radians);
+const corridorWidth = 30;
+const roadGridSize = 80;
 
 export function distance(a, b) {
   const term = Math.sin((b.lat - a.lat) * radians / 2) ** 2
@@ -73,6 +77,97 @@ export function turnAllowed(graph, incoming, outgoing) {
   });
 }
 
+function roadIdentity(tags, field) {
+  return (tags[`is_sidepath:of:${field}`] ?? tags[field] ?? '').normalize('NFKC').trim().toLowerCase();
+}
+
+function roadLevel(tags) {
+  const marked = key => tags[key] && tags[key] !== 'no';
+  return `${tags.layer ?? '0'}:${marked('bridge') ? 'bridge' : marked('tunnel') ? 'tunnel' : 'ground'}`;
+}
+
+function trafficDirection(tags) {
+  if (['yes', 'true', '1'].includes(tags.oneway)) return 1;
+  if (['-1', 'reverse'].includes(tags.oneway)) return -1;
+  return 0;
+}
+
+function maximumSeparation(a, b, alignment) {
+  if (a.way === b.way || a.level !== b.level) return 0;
+  if (a.name && b.name && a.name !== b.name) return 0;
+  if (a.name && a.name === b.name) return corridorWidth;
+  if (a.ref && a.ref === b.ref && (a.highway === b.highway || a.sidepath || b.sidepath)) return corridorWidth;
+  if ((a.sidepath && carriagewayTypes.has(b.highway)) || (b.sidepath && carriagewayTypes.has(a.highway))) return 17;
+  if (a.highway !== b.highway || !carriagewayTypes.has(a.highway)) return 0;
+  if (alignment * a.direction * b.direction >= 0) return 0;
+  return a.dual && b.dual ? corridorWidth : 17;
+}
+
+function overlappingRoads(a, b) {
+  if (a.span > b.span) [a, b] = [b, a];
+  const alignment = a.ux * b.ux + a.uy * b.uy;
+  if (Math.abs(alignment) < parallelCosine) return false;
+  const separation = maximumSeparation(a, b, alignment);
+  if (!separation) return false;
+
+  // Measure lateral separation along the portion that both road lines cover.
+  const x = b.x - a.x;
+  const y = b.y - a.y;
+  const start = x * a.ux + y * a.uy;
+  const finish = start + b.span * alignment;
+  const lower = Math.max(0, Math.min(start, finish));
+  const upper = Math.min(a.span, Math.max(start, finish));
+  if (upper - lower < Math.min(5, Math.max(1, a.span * 0.35))) return false;
+  const lateral = x * a.uy - y * a.ux;
+  const slope = (b.ux * a.uy - b.uy * a.ux) / alignment;
+  return Math.abs(lateral + (lower - start) * slope) <= separation
+    && Math.abs(lateral + (upper - start) * slope) <= separation;
+}
+
+function roadConflicts(edges, nodes, center) {
+  const cells = new Map();
+  const conflicts = new Map();
+  const scale = earthRadius * radians;
+  const eastScale = scale * Math.cos(center.lat * radians);
+  const project = point => [(((point.lon - center.lon + 540) % 360) - 180) * eastScale, (point.lat - center.lat) * scale];
+  for (const [key, edge] of edges) {
+    const { way, tags } = edge;
+    const [x, y] = project(nodes.get(edge.a));
+    const [endX, endY] = project(nodes.get(edge.b));
+    const span = Math.hypot(endX - x, endY - y);
+    const line = {
+      key, way, x, y, span, ux: (endX - x) / span, uy: (endY - y) / span,
+      name: roadIdentity(tags, 'name'), ref: roadIdentity(tags, 'ref'), highway: tags.highway,
+      level: roadLevel(tags), direction: trafficDirection(tags), dual: tags.dual_carriageway === 'yes',
+      sidepath: tags.is_sidepath === 'yes' || Boolean(tags['is_sidepath:of']),
+    };
+    const checked = new Set();
+    for (let row = Math.floor((Math.min(y, endY) - corridorWidth) / roadGridSize); row <= Math.floor(Math.max(y, endY) / roadGridSize); row++) {
+      for (let column = Math.floor((Math.min(x, endX) - corridorWidth) / roadGridSize); column <= Math.floor(Math.max(x, endX) / roadGridSize); column++) {
+        const cell = `${row}:${column}`;
+        const nearby = cells.get(cell) ?? [];
+        for (const other of nearby) {
+          if (checked.has(other.key)) continue;
+          checked.add(other.key);
+          if (!overlappingRoads(line, other)) continue;
+          if (!conflicts.has(key)) conflicts.set(key, new Set());
+          if (!conflicts.has(other.key)) conflicts.set(other.key, new Set());
+          conflicts.get(key).add(other.key);
+          conflicts.get(other.key).add(key);
+        }
+        nearby.push(line);
+        cells.set(cell, nearby);
+      }
+    }
+  }
+  return conflicts;
+}
+
+function reserveRoad(graph, used, key) {
+  used.add(key);
+  for (const conflict of graph.conflicts.get(key) ?? []) used.add(conflict);
+}
+
 export function buildGraph(data, center, radius) {
   const elements = data.elements;
   const { forbiddenWays, restrictions } = addRestrictions(elements);
@@ -87,7 +182,8 @@ export function buildGraph(data, center, radius) {
   const incoming = new Map();
   for (const way of elements) {
     if (way.type !== 'way' || forbiddenWays.has(way.id)) continue;
-    const [forward, backward] = roadDirections(way.tags ?? {});
+    const tags = way.tags ?? {};
+    const [forward, backward] = roadDirections(tags);
     if (!forward && !backward) continue;
     for (let i = 1; i < way.nodes.length; i++) {
       const a = way.nodes[i - 1];
@@ -97,7 +193,7 @@ export function buildGraph(data, center, radius) {
       if (edges.has(key)) continue;
       const length = distance(nodes.get(a), nodes.get(b));
       if (length < 0.01) continue;
-      edges.set(key, { a, b, length });
+      edges.set(key, { a, b, length, way: way.id, tags });
       for (const [from, to, permitted] of [[a, b, forward], [b, a, backward]]) {
         if (!permitted) continue;
         const arc = { key, from, to, way: way.id, length };
@@ -108,7 +204,7 @@ export function buildGraph(data, center, radius) {
       }
     }
   }
-  return { nodes, edges, outgoing, incoming, restrictions };
+  return { nodes, edges, outgoing, incoming, restrictions, conflicts: roadConflicts(edges, nodes, center) };
 }
 
 function randomFrom(seed) {
@@ -129,7 +225,7 @@ function returnPath(graph, start, first, used, next) {
       for (let cursor = index; cursor >= 0; cursor = states[cursor].parent) {
         const step = states[cursor].arc;
         if (seen.has(step.key)) break;
-        seen.add(step.key);
+        reserveRoad(graph, seen, step.key);
         path.push(step);
         if (cursor === 0) return path.reverse();
       }
@@ -137,6 +233,17 @@ function returnPath(graph, start, first, used, next) {
     for (const candidate of graph.outgoing.get(arc.to) ?? []) {
       const stateKey = `${candidate.from}:${candidate.to}`;
       if (candidate.key === first.key || used.has(candidate.key) || visited.has(stateKey) || !turnAllowed(graph, arc, candidate)) continue;
+      const conflicts = graph.conflicts.get(candidate.key);
+      if (conflicts || visited.has(`${candidate.to}:${candidate.from}`)) {
+        let blocked = false;
+        for (let cursor = index; cursor >= 0; cursor = states[cursor].parent) {
+          const key = states[cursor].arc.key;
+          if (key !== candidate.key && !conflicts?.has(key)) continue;
+          blocked = true;
+          break;
+        }
+        if (blocked) continue;
+      }
       visited.add(stateKey);
       states.push({ arc: candidate, parent: index });
     }
@@ -166,7 +273,7 @@ function growLoop(graph, start, random, deadline) {
       if (!cycle) continue;
       route.splice(choice.index, 0, ...cycle);
       for (const arc of cycle) {
-        used.add(arc.key);
+        reserveRoad(graph, used, arc.key);
         length += arc.length;
       }
       cycleFound = true;
@@ -201,11 +308,17 @@ export function solve(graph, { seed = 1, budget = 1000, attempts = 32 } = {}) {
   }
   if (!best) return null;
   const points = [start, ...best.route.map(arc => arc.to)].map(id => graph.nodes.get(id));
+  let repeat = 0;
+  const used = new Set();
+  for (const arc of best.route) {
+    if (used.has(arc.key)) repeat++;
+    reserveRoad(graph, used, arc.key);
+  }
   return {
     points,
     length: best.length,
     segments: best.route.length,
-    repeat: best.route.length - new Set(best.route.map(arc => arc.key)).size,
+    repeat,
     farthest: points.reduce((maximum, point) => Math.max(maximum, point.away), 0),
     snap: graph.nodes.get(start).away,
   };
