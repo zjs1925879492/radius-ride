@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="限定直线半径，寻找不重复路段的骑行闭环。">
+  <title>半径骑行 · 一公里挑战</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span>半径骑行</div>
+    <span id="data-label" class="data-label">模拟路网</span>
+  </header>
+  <main>
+    <div class="heading">
+      <h1>一公里能骑多远？</h1>
+      <p>在一个圆里绕回起点。每段路只骑一次。</p>
+    </div>
+    <div class="layout">
+      <section class="map-wrap" aria-label="路线地图">
+        <canvas id="map" aria-label="骑行路线与挑战半径。真实路网模式可以在地图上选中心。" role="img"></canvas>
+        <div id="map-key" class="map-key"><i></i>候选路线 <i></i>半径边界</div>
+        <div class="zoom" aria-label="地图缩放">
+          <button id="zoom-in" type="button" aria-label="放大">+</button>
+          <button id="zoom-out" type="button" aria-label="缩小">−</button>
+          <button id="fit" type="button" aria-label="回到挑战中心" title="回到挑战中心">◎</button>
+        </div>
+        <span id="attribution" class="attribution">模拟路网 · 仅供演示</span>
+      </section>
+      <aside aria-label="挑战设置与结果">
+        <section class="panel result" aria-labelledby="result-heading">
+          <h2 id="result-heading">当前最佳候选</h2>
+          <div class="score"><strong id="distance">—</strong><span>km</span></div>
+          <dl>
+            <div><dt>最远离中心</dt><dd id="farthest">—</dd></div>
+            <div><dt>重复路段</dt><dd id="repeat">—</dd></div>
+            <div><dt>闭环</dt><dd id="loop">—</dd></div>
+          </dl>
+        </section>
+        <section class="panel settings" aria-labelledby="settings-heading">
+          <h2 id="settings-heading">挑战设置</h2>
+          <div class="modes" role="group" aria-label="路网来源">
+            <button type="button" id="demo" aria-pressed="true">模拟路网</button>
+            <button type="button" id="live" aria-pressed="false">真实路网</button>
+          </div>
+          <form id="settings">
+            <div id="coordinates" class="coordinates" hidden>
+              <label>纬度<input id="lat" type="number" step="any" min="-84" max="84" required disabled value="32.071492"></label>
+              <label>经度<input id="lon" type="number" step="any" min="-180" max="180" required disabled value="118.7800241"></label>
+              <button id="pick" class="small-button" type="button" aria-pressed="false">在地图上选中心</button>
+            </div>
+            <label class="radius-label" for="radius">直线半径 <output id="radius-value" for="radius">1,000 m</output></label>
+            <input id="radius" type="range" min="250" max="2000" step="50" value="1000">
+            <div class="range-limits"><span>250 m</span><span>2,000 m</span></div>
+            <button class="primary" id="generate" type="submit">寻找闭环</button>
+          </form>
+          <button class="download" type="button" id="download" disabled>导出 GPX</button>
+          <p id="status" role="status" aria-live="polite">正在准备模拟路网…</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
