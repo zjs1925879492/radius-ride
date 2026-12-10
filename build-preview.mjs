@@ -3,12 +3,12 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 const read = name => readFile(new URL(name, import.meta.url), 'utf8');
 const asInline = source => source.replace(/^import .* from ['"].*['"];\r?\n/gm, '').replace(/^export (?=(const|function) )/gm, '');
 const safeScript = source => source.replace(/<\/script/gi, '<\\/script');
-const [html, css, route, map, demo, app, worker, snapshot] = await Promise.all([
-  'index.html', 'style.css', 'route.mjs', 'map.mjs', 'demo.mjs', 'app.mjs', 'compute.mjs', 'nanjing-roads.json',
+const [html, css, route, basemaps, map, demo, app, worker, snapshot] = await Promise.all([
+  'index.html', 'style.css', 'route.mjs', 'basemaps.mjs', 'map.mjs', 'demo.mjs', 'app.mjs', 'compute.mjs', 'nanjing-roads.json',
 ].map(read));
 
 const workerCode = [route, worker].map(asInline).join('\n');
-const appCode = [route, map, demo, app].map(asInline).join('\n');
+const appCode = [route, basemaps, map, demo, app].map(asInline).join('\n');
 const output = html
   .replace('<link rel="stylesheet" href="./style.css">', () => `<style>\n${css}</style>`)
   .replace('<script type="module" src="./app.mjs"></script>', () => [

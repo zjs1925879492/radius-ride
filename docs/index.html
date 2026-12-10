@@ -17,10 +17,10 @@
   --lime: #d6fa6a;
 }
 * { box-sizing: border-box; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
 [hidden] { display: none !important; }
 body { margin: 0; }
 .topbar { border-bottom: 1px solid var(--line); padding: 16px max(5vw, 24px); display: flex; align-items: center; justify-content: space-between; }
@@ -41,6 +41,10 @@ canvas.picking, canvas.picking:active { cursor: crosshair; }
 .map-key { top: 14px; left: 14px; display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 8px; font-size: .8125rem; color: #e4edef; pointer-events: none; }
 .map-key i { width: 17px; height: 0; border-top: 3px solid var(--lime); border-radius: 2px; }
 .map-key i + i { margin-left: 5px; border-top: 2px dashed #79d5c7; }
+.basemap-controls { position: absolute; top: 14px; right: 14px; display: flex; gap: 5px; }
+.basemap-controls select, .basemap-controls button { color: #f1f5f6; background: #101a20ed; border: 1px solid #53666f; border-radius: 7px; font-size: .875rem; min-height: 33px; padding: 5px 8px; }
+.basemap-controls select { appearance: none; padding-right: 26px; background-image: linear-gradient(45deg, transparent 50%, #b9ccd1 50%), linear-gradient(135deg, #b9ccd1 50%, transparent 50%); background-size: 5px 5px; background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%; background-repeat: no-repeat; }
+.basemap-notice { position: absolute; left: 14px; bottom: 35px; max-width: calc(100% - 84px); padding: 7px 9px; border-radius: 7px; background: #101a20ed; font-size: .8125rem; color: #e4edef; pointer-events: none; }
 .zoom { bottom: 37px; right: 14px; border-radius: 8px; display: grid; overflow: hidden; border: 1px solid var(--line); }
 .zoom button { width: 40px; height: 39px; color: #f1f5f6; background: transparent; border: 0; font-size: 1.23rem; }
 .zoom button + button { border-top: 1px solid var(--line); }
@@ -48,6 +52,16 @@ canvas.picking, canvas.picking:active { cursor: crosshair; }
 .zoom button:focus-visible { outline-offset: -3px; }
 .attribution { right: 0; bottom: 0; padding: 5px 9px; font-size: .75rem; color: #c3d0d5; border-radius: 6px 0 0 0; }
 .attribution a { color: inherit; }
+.basemap-dialog { width: min(420px, calc(100% - 32px)); color: #f1f5f6; background: var(--panel); border: 1px solid #53666f; border-radius: 14px; padding: 20px; }
+.basemap-dialog::backdrop { background: #071015aa; }
+.basemap-dialog label { display: block; margin-top: 12px; }
+.basemap-dialog input { width: 100%; padding: 8px; margin-top: 4px; color: #f1f5f6; background: #10191e; border: 1px solid #53666f; border-radius: 6px; }
+.basemap-actions { display: flex; gap: 7px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
+.basemap-actions button { background: transparent; color: #f1f5f6; border: 1px solid #53666f; border-radius: 7px; padding: 6px 10px; }
+#save-tianditu-key { background: var(--lime); color: #17200a; }
+#save-tianditu-key:disabled { opacity: .65; }
+#basemap-key-status { font-size: .875rem; margin-top: 8px; }
+#basemap-key-status:empty { display: none; }
 aside { display: grid; gap: 14px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 19px; min-width: 0; }
 h2 { font-size: 1rem; margin: 0 0 13px; }
@@ -86,12 +100,15 @@ output { color: var(--lime); font-variant-numeric: tabular-nums; }
 @media (min-width: 560px) and (max-width: 780px) {
   aside { grid-template-columns: 1fr 1fr; align-items: start; }
 }
+@media (max-width: 540px) {
+  .basemap-controls { top: 53px; }
+}
 </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-mark" aria-hidden="true"></span>半径骑行</div>
-    <span id="data-label" class="data-label">模拟路网</span>
+    <span id="data-label" class="data-label">OpenStreetMap 路网</span>
   </header>
   <main>
     <div class="heading">
@@ -102,12 +119,22 @@ output { color: var(--lime); font-variant-numeric: tabular-nums; }
       <section class="map-wrap" aria-label="路线地图">
         <canvas id="map" aria-label="骑行路线与挑战半径。真实路网模式可以在地图上选中心。" role="img"></canvas>
         <div id="map-key" class="map-key"><i></i>候选路线 <i></i>半径边界</div>
+        <div id="basemap-controls" class="basemap-controls">
+          <select id="basemap-provider" aria-label="底图">
+            <option value="tdt">天地图矢量</option>
+            <option value="tdtimg">天地图影像</option>
+            <option value="topo" selected>OpenTopoMap</option>
+            <option value="osm">OpenStreetMap</option>
+          </select>
+          <button id="basemap-settings" type="button">天地图 Key</button>
+        </div>
+        <p id="basemap-notice" class="basemap-notice" role="status" hidden></p>
         <div class="zoom" aria-label="地图缩放">
           <button id="zoom-in" type="button" aria-label="放大">+</button>
           <button id="zoom-out" type="button" aria-label="缩小">−</button>
           <button id="fit" type="button" aria-label="回到挑战中心" title="回到挑战中心">◎</button>
         </div>
-        <span id="attribution" class="attribution">模拟路网 · 仅供演示</span>
+        <span id="attribution" class="attribution">路网 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></span>
       </section>
       <aside aria-label="挑战设置与结果">
         <section class="panel result" aria-labelledby="result-heading">
@@ -122,13 +149,13 @@ output { color: var(--lime); font-variant-numeric: tabular-nums; }
         <section class="panel settings" aria-labelledby="settings-heading">
           <h2 id="settings-heading">挑战设置</h2>
           <div class="modes" role="group" aria-label="路网来源">
-            <button type="button" id="demo" aria-pressed="true">模拟路网</button>
-            <button type="button" id="live" aria-pressed="false">真实路网</button>
+            <button type="button" id="demo" aria-pressed="false">模拟路网</button>
+            <button type="button" id="live" aria-pressed="true">真实路网</button>
           </div>
           <form id="settings">
-            <div id="coordinates" class="coordinates" hidden>
-              <label>纬度<input id="lat" type="number" step="any" min="-84" max="84" required disabled value="32.071492"></label>
-              <label>经度<input id="lon" type="number" step="any" min="-180" max="180" required disabled value="118.7800241"></label>
+            <div id="coordinates" class="coordinates">
+              <label>纬度<input id="lat" type="number" step="any" min="-84" max="84" required value="32.071492"></label>
+              <label>经度<input id="lon" type="number" step="any" min="-180" max="180" required value="118.7800241"></label>
               <button id="pick" class="small-button" type="button" aria-pressed="false">在地图上选中心</button>
             </div>
             <label class="radius-label" for="radius">直线半径 <output id="radius-value" for="radius">1,000 m</output></label>
@@ -137,11 +164,25 @@ output { color: var(--lime); font-variant-numeric: tabular-nums; }
             <button class="primary" id="generate" type="submit">寻找闭环</button>
           </form>
           <button class="download" type="button" id="download" disabled>导出 GPX</button>
-          <p id="status" role="status" aria-live="polite">正在准备模拟路网…</p>
+          <p id="status" role="status" aria-live="polite">正在准备真实路网…</p>
         </section>
       </aside>
     </div>
   </main>
+  <dialog id="basemap-dialog" class="basemap-dialog" aria-labelledby="basemap-dialog-title">
+    <form id="basemap-form">
+      <h2 id="basemap-dialog-title">天地图浏览器端 Key</h2>
+      <p>填写已授权当前站点域名的 Key。自定义 Key 仅保存在此浏览器。</p>
+      <label for="tianditu-key">Key</label>
+      <input id="tianditu-key" type="password" autocomplete="off" spellcheck="false" maxlength="128" required>
+      <p id="basemap-key-status" role="status"></p>
+      <div class="basemap-actions">
+        <button id="clear-tianditu-key" type="button">清除自定义 Key</button>
+        <button id="close-basemap-dialog" type="button">取消</button>
+        <button id="save-tianditu-key" type="submit">验证并使用</button>
+      </div>
+    </form>
+  </dialog>
   <script id="route-worker" type="text/plain">
 const earthRadius = 6_371_008.8;
 const radians = Math.PI / 180;
@@ -820,6 +861,61 @@ function toGpx(result, radius) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="半径骑行" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk>\n    <name>半径骑行 ${radius} m</name>\n    <trkseg>\n${points}\n    </trkseg>\n  </trk>\n</gpx>\n`;
 }
 
+const osmAttribution = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
+const tiandituAttribution = '© <a href="https://www.tianditu.gov.cn/">天地图</a>';
+
+const basemaps = {
+  tdt: { name: '天地图矢量', layers: ['vec', 'cva'], needsKey: true, maxNativeZoom: 18, attribution: `${tiandituAttribution} · 路网 ${osmAttribution}` },
+  tdtimg: { name: '天地图影像', layers: ['img', 'cia'], needsKey: true, maxNativeZoom: 18, attribution: `${tiandituAttribution} · 路网 ${osmAttribution}` },
+  topo: { name: 'OpenTopoMap', layers: ['topo'], maxNativeZoom: 17, attribution: `${osmAttribution}, SRTM · © <a href="https://opentopomap.org/">OpenTopoMap</a> (CC BY-SA)` },
+  osm: { name: 'OpenStreetMap', layers: ['osm'], maxNativeZoom: 19, attribution: osmAttribution },
+};
+
+function normalizeTiandituKey(value) {
+  const key = typeof value === 'string' ? value.trim() : '';
+  return /^[a-zA-Z0-9_-]{16,128}$/.test(key) ? key : '';
+}
+
+function fallbackBasemap(id) {
+  return id === 'topo' ? 'osm' : 'topo';
+}
+
+function basemapTileUrl(layer, z, x, y, key) {
+  if (layer === 'topo') return `https://tile.opentopomap.org/${z}/${x}/${y}.png`;
+  if (layer === 'osm') return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+  const params = new URLSearchParams({
+    SERVICE: 'WMTS', REQUEST: 'GetTile', VERSION: '1.0.0', LAYER: layer, STYLE: 'default',
+    TILEMATRIXSET: 'w', FORMAT: 'tiles', TILEMATRIX: z, TILEROW: y, TILECOL: x, tk: key,
+  });
+  return `https://t0.tianditu.gov.cn/${layer}_w/wmts?${params}`;
+}
+
+export async function checkTiandituKey(key, id, { z, x, y }, signal) {
+  const controller = AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
+  await Promise.all(basemaps[id].layers.map(layer => new Promise((resolve, reject) => {
+    const image = new Image();
+    const settle = error => {
+      controller.removeEventListener('abort', abort);
+      image.onload = image.onerror = null;
+      if (error) reject(error);
+      else resolve();
+    };
+    const failed = () => settle(new Error('天地图瓦片加载失败。请检查 Key 是否已授权当前站点。'));
+    const abort = () => {
+      settle(controller.reason);
+      image.removeAttribute('src');
+    };
+    if (controller.aborted) { abort(); return; }
+    controller.addEventListener('abort', abort, { once: true });
+    image.onload = () => {
+      if (image.naturalWidth === 256 && image.naturalHeight === 256) settle();
+      else failed();
+    };
+    image.onerror = failed;
+    image.src = basemapTileUrl(layer, z, x, y, key);
+  })));
+}
+
 
 const rad = Math.PI / 180;
 const tileSize = 256;
@@ -834,7 +930,7 @@ function unproject(x, y, world) {
   return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / world))) / rad, lon: ((x / world * 360 % 360 + 360) % 360) - 180 };
 }
 
-function createMap(canvas, onPick) {
+function createMap(canvas, onPick, onBasemap) {
   const context = canvas.getContext('2d');
   const tiles = new Map();
   let scene = null;
@@ -844,38 +940,89 @@ function createMap(canvas, onPick) {
   let gesture = null;
   let pendingFrame = 0;
   let size = { width: 0, height: 0 };
+  let basemap = null;
 
   function schedule() {
     if (!pendingFrame) pendingFrame = requestAnimationFrame(draw);
   }
 
-  function tileImage(z, x, y) {
-    const key = `${z}/${x}/${y}`;
+  function announce(state, status) {
+    onBasemap({ id: state.id, provider: state.provider, status, fallbackFrom: state.fallbackFrom });
+  }
+
+  function clearBasemapTimer(state) {
+    if (!state) return;
+    clearTimeout(state.timer);
+    state.timer = null;
+  }
+
+  function useBasemap(id, key, fallbackFrom = '') {
+    clearBasemapTimer(basemap);
+    tiles.clear();
+    basemap = { id, key, provider: basemaps[id], fallbackFrom, timer: null, ready: false, failed: false, failures: 0 };
+    announce(basemap, 'loading');
+    schedule();
+  }
+
+  function checkFirstFrame(state) {
+    if (state !== basemap || !scene?.live || state.ready || state.failed) return;
+    clearBasemapTimer(state);
+    if (!state.fallbackFrom) useBasemap(fallbackBasemap(state.id), state.key, state.id);
+    else {
+      state.failed = true;
+      announce(state, 'failed');
+    }
+  }
+
+  function markBaseReady(state) {
+    if (state.ready) return;
+    state.ready = true;
+    clearBasemapTimer(state);
+    announce(state, 'ready');
+  }
+
+  function tileImage(state, layer, z, x, y) {
+    const key = `${layer}/${z}/${x}/${y}`;
     if (tiles.has(key)) return tiles.get(key);
     const image = new Image();
-    image.onload = schedule;
-    image.src = `https://tile.openstreetmap.org/${key}.png`;
+    image.onload = () => {
+      if (state !== basemap) return;
+      if (scene?.live && layer === state.provider.layers[0] && image.naturalWidth) markBaseReady(state);
+      schedule();
+    };
+    image.onerror = () => {
+      if (state !== basemap || !scene?.live || layer !== state.provider.layers[0]) return;
+      if (++state.failures >= 3) checkFirstFrame(state);
+    };
     tiles.set(key, image);
-    if (tiles.size > 145) tiles.delete(tiles.keys().next().value);
+    if (tiles.size > 300) tiles.delete(tiles.keys().next().value);
+    image.src = basemapTileUrl(layer, z, x, y, state.key);
     return image;
   }
 
   function drawTiles(world, left, top, width, height) {
-    const z = Math.min(19, Math.ceil(zoom));
+    if (!basemap) return;
+    const state = basemap;
+    const z = Math.min(state.provider.maxNativeZoom, Math.ceil(zoom));
     const count = 2 ** z;
     const side = world / count;
     const endX = Math.floor((left + width) / side);
     const endY = Math.min(count - 1, Math.floor((top + height) / side));
-    context.filter = 'grayscale(1) invert(.88) brightness(.74) contrast(.86)';
-    for (let y = Math.max(0, Math.floor(top / side)); y <= endY; y++) {
-      for (let x = Math.floor(left / side); x <= endX; x++) {
-        const image = tileImage(z, (x % count + count) % count, y);
-        if (image.complete && image.naturalWidth) {
+    if (!state.ready && !state.failed && state.timer === null) {
+      state.timer = setTimeout(() => checkFirstFrame(state), 12_000);
+    }
+    let hasBase = false;
+    for (const [index, layer] of state.provider.layers.entries()) {
+      for (let y = Math.max(0, Math.floor(top / side)); y <= endY; y++) {
+        for (let x = Math.floor(left / side); x <= endX; x++) {
+          const image = tileImage(state, layer, z, (x % count + count) % count, y);
+          if (!image.complete || !image.naturalWidth) continue;
           context.drawImage(image, Math.floor(x * side - left), Math.floor(y * side - top), Math.ceil(side) + 1, Math.ceil(side) + 1);
+          if (index === 0) hasBase = true;
         }
       }
     }
-    context.filter = 'none';
+    if (hasBase) markBaseReady(state);
   }
 
   function draw() {
@@ -1010,7 +1157,17 @@ function createMap(canvas, onPick) {
   canvas.addEventListener('pointercancel', () => { gesture = null; });
 
   return {
-    set(next, recenter = false) { scene = next; if (!view || recenter) fit(); schedule(); },
+    set(next, recenter = false) {
+      scene = next;
+      if (!scene.live) clearBasemapTimer(basemap);
+      if (!view || recenter) fit();
+      schedule();
+    },
+    setBasemap: useBasemap,
+    centerTile(point, z) {
+      const [x, y] = project(point, tileSize * 2 ** z);
+      return { z, x: Math.floor(x / tileSize), y: Math.floor(y / tileSize) };
+    },
     fit,
     zoomBy(delta) { zoom = Math.max(zoomRange[0], Math.min(zoomRange[1], zoom + delta)); schedule(); },
     pick(active) { picking = active; canvas.classList.toggle('picking', active); },
@@ -1060,21 +1217,110 @@ const workerUrl = inlineWorker
 const number = new Intl.NumberFormat('zh-CN');
 const demoData = makeDemo(initialCenter);
 const sources = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+const mapSelect = byId('basemap-provider');
+const mapDialog = byId('basemap-dialog');
+const mapKeyInput = byId('tianditu-key');
+const mapKeyStatus = byId('basemap-key-status');
+const savedKeyName = 'radius-ride.tianditu-browser-key';
 const map = createMap(byId('map'), point => {
   writeCenter(point);
   setPicking(false);
   changeSettings();
-});
+}, showBasemap);
 
-let mode = 'demo';
+let mode = '';
 let worker = null;
 let controller = null;
 let pending = 0;
 let seed = 0;
 let cached = null;
 let snapshot = byId('osm-snapshot') ? JSON.parse(byId('osm-snapshot').textContent) : null;
-let scene = { center: initialCenter, radius: 1000, live: false, roads: [], route: [] };
+let scene = { center: initialCenter, radius: 1000, live: true, roads: [], route: [] };
 let best = null;
+let projectMapKey = '';
+let browserMapKey = readSavedMapKey();
+let currentBasemap = null;
+let pendingBasemap = 'tdt';
+let changedBasemap = false;
+let keyValidation = null;
+
+function readSavedMapKey() {
+  try { return normalizeTiandituKey(localStorage.getItem(savedKeyName)); } catch { return ''; }
+}
+
+function storeMapKey(key) {
+  try {
+    if (key) localStorage.setItem(savedKeyName, key);
+    else localStorage.removeItem(savedKeyName);
+  } catch {
+    // Storage can be disabled in a private window or a file preview.
+  }
+}
+
+async function readProjectMapKey() {
+  if (location.protocol === 'file:') return '';
+  const url = location.hostname === 'zjs1925879492.github.io' && location.pathname.startsWith('/radius-ride/')
+    ? 'https://radius-ride.pages.dev/map-config.json'
+    : './map-config.json';
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(3500), credentials: 'omit' });
+    if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
+      return normalizeTiandituKey((await response.json()).tiandituKey);
+    }
+  } catch {
+    // The public configuration is optional. OpenTopoMap works without a key.
+  }
+  return '';
+}
+
+function activeMapKey() {
+  return browserMapKey || projectMapKey;
+}
+
+function showBasemap(selection) {
+  currentBasemap = selection;
+  mapSelect.value = selection.id;
+  updateMapLabels();
+}
+
+function updateMapLabels() {
+  const live = mode === 'live';
+  const attribution = byId('attribution');
+  const notice = byId('basemap-notice');
+  byId('basemap-controls').hidden = !live;
+  if (!live) attribution.textContent = '模拟路网 · 仅供演示';
+  else attribution.innerHTML = currentBasemap?.provider.attribution ?? `路网 ${basemaps.osm.attribution}`;
+
+  const { status: stage, fallbackFrom, provider } = currentBasemap ?? {};
+  let message = '';
+  if (live && stage === 'failed') message = '底图未能加载，轨迹仍可查看。';
+  else if (live && fallbackFrom) {
+    message = stage === 'ready'
+      ? `${basemaps[fallbackFrom].name}暂不可用，已切换到 ${provider.name}。`
+      : `正在尝试备用底图 ${provider.name}…`;
+  }
+  notice.textContent = message;
+  notice.hidden = !message;
+}
+
+function openMapSettings(provider) {
+  pendingBasemap = provider === 'tdtimg' ? 'tdtimg' : 'tdt';
+  mapKeyInput.value = '';
+  mapKeyStatus.textContent = '';
+  byId('clear-tianditu-key').hidden = !browserMapKey;
+  mapDialog.showModal();
+}
+
+function selectBasemap(id) {
+  const key = activeMapKey();
+  if (basemaps[id].needsKey && !key) {
+    mapSelect.value = currentBasemap?.id ?? 'topo';
+    openMapSettings(id);
+    return;
+  }
+  changedBasemap = true;
+  map.setBasemap(id, key);
+}
 
 function meters(value) {
   return `${number.format(Math.round(value))} m`;
@@ -1139,17 +1385,7 @@ function setMode(next) {
   latInput.disabled = !live;
   lonInput.disabled = !live;
   byId('data-label').textContent = live ? 'OpenStreetMap 路网' : '模拟路网';
-  const attribution = byId('attribution');
-  if (live) {
-    const link = document.createElement('a');
-    link.href = 'https://www.openstreetmap.org/copyright';
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = '© OpenStreetMap contributors';
-    attribution.replaceChildren(link);
-  } else {
-    attribution.textContent = '模拟路网 · 仅供演示';
-  }
+  updateMapLabels();
   setPicking(false);
   changeSettings();
   findLoop();
@@ -1238,6 +1474,48 @@ byId('pick').addEventListener('click', () => setPicking(byId('pick').getAttribut
 byId('zoom-in').addEventListener('click', () => map.zoomBy(1));
 byId('zoom-out').addEventListener('click', () => map.zoomBy(-1));
 byId('fit').addEventListener('click', () => map.fit());
+mapSelect.addEventListener('change', () => selectBasemap(mapSelect.value));
+byId('basemap-settings').addEventListener('click', () => openMapSettings(currentBasemap?.id));
+byId('close-basemap-dialog').addEventListener('click', () => mapDialog.close());
+mapDialog.addEventListener('close', () => {
+  keyValidation?.abort();
+  keyValidation = null;
+  byId('save-tianditu-key').disabled = false;
+  mapKeyInput.value = '';
+});
+byId('clear-tianditu-key').addEventListener('click', () => {
+  keyValidation?.abort();
+  browserMapKey = '';
+  storeMapKey('');
+  selectBasemap(projectMapKey ? 'tdt' : 'topo');
+  mapDialog.close();
+});
+byId('basemap-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (keyValidation) return;
+  const key = normalizeTiandituKey(mapKeyInput.value);
+  if (!key) { mapKeyStatus.textContent = '请填写天地图浏览器端 Key。'; return; }
+  const validation = new AbortController();
+  keyValidation = validation;
+  const save = byId('save-tianditu-key');
+  save.disabled = true;
+  mapKeyStatus.textContent = '正在验证底图和中文注记…';
+  try {
+    await checkTiandituKey(key, pendingBasemap, map.centerTile(initialCenter, 16), validation.signal);
+    if (validation.signal.aborted || !mapDialog.open) return;
+    browserMapKey = key;
+    storeMapKey(key);
+    selectBasemap(pendingBasemap);
+    mapDialog.close();
+  } catch (error) {
+    if (!validation.signal.aborted) mapKeyStatus.textContent = error?.name === 'TimeoutError' ? '瓦片请求超时，请重试。' : error.message;
+  } finally {
+    if (keyValidation === validation) {
+      keyValidation = null;
+      save.disabled = false;
+    }
+  }
+});
 radiusInput.addEventListener('input', changeSettings);
 latInput.addEventListener('input', changeSettings);
 lonInput.addEventListener('input', changeSettings);
@@ -1250,8 +1528,12 @@ download.addEventListener('click', () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 });
-map.set(scene, true);
-findLoop();
+if (browserMapKey) map.setBasemap('tdt', browserMapKey);
+setMode('live');
+readProjectMapKey().then(key => {
+  projectMapKey = key;
+  if (!changedBasemap && !browserMapKey) map.setBasemap(key ? 'tdt' : 'topo', key);
+});
 </script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 import { offset } from './route.mjs';
+import { basemaps, basemapTileUrl, fallbackBasemap } from './basemaps.mjs';
 
 const rad = Math.PI / 180;
 const tileSize = 256;
@@ -13,7 +14,7 @@ function unproject(x, y, world) {
   return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / world))) / rad, lon: ((x / world * 360 % 360 + 360) % 360) - 180 };
 }
 
-export function createMap(canvas, onPick) {
+export function createMap(canvas, onPick, onBasemap) {
   const context = canvas.getContext('2d');
   const tiles = new Map();
   let scene = null;
@@ -23,38 +24,89 @@ export function createMap(canvas, onPick) {
   let gesture = null;
   let pendingFrame = 0;
   let size = { width: 0, height: 0 };
+  let basemap = null;
 
   function schedule() {
     if (!pendingFrame) pendingFrame = requestAnimationFrame(draw);
   }
 
-  function tileImage(z, x, y) {
-    const key = `${z}/${x}/${y}`;
+  function announce(state, status) {
+    onBasemap({ id: state.id, provider: state.provider, status, fallbackFrom: state.fallbackFrom });
+  }
+
+  function clearBasemapTimer(state) {
+    if (!state) return;
+    clearTimeout(state.timer);
+    state.timer = null;
+  }
+
+  function useBasemap(id, key, fallbackFrom = '') {
+    clearBasemapTimer(basemap);
+    tiles.clear();
+    basemap = { id, key, provider: basemaps[id], fallbackFrom, timer: null, ready: false, failed: false, failures: 0 };
+    announce(basemap, 'loading');
+    schedule();
+  }
+
+  function checkFirstFrame(state) {
+    if (state !== basemap || !scene?.live || state.ready || state.failed) return;
+    clearBasemapTimer(state);
+    if (!state.fallbackFrom) useBasemap(fallbackBasemap(state.id), state.key, state.id);
+    else {
+      state.failed = true;
+      announce(state, 'failed');
+    }
+  }
+
+  function markBaseReady(state) {
+    if (state.ready) return;
+    state.ready = true;
+    clearBasemapTimer(state);
+    announce(state, 'ready');
+  }
+
+  function tileImage(state, layer, z, x, y) {
+    const key = `${layer}/${z}/${x}/${y}`;
     if (tiles.has(key)) return tiles.get(key);
     const image = new Image();
-    image.onload = schedule;
-    image.src = `https://tile.openstreetmap.org/${key}.png`;
+    image.onload = () => {
+      if (state !== basemap) return;
+      if (scene?.live && layer === state.provider.layers[0] && image.naturalWidth) markBaseReady(state);
+      schedule();
+    };
+    image.onerror = () => {
+      if (state !== basemap || !scene?.live || layer !== state.provider.layers[0]) return;
+      if (++state.failures >= 3) checkFirstFrame(state);
+    };
     tiles.set(key, image);
-    if (tiles.size > 145) tiles.delete(tiles.keys().next().value);
+    if (tiles.size > 300) tiles.delete(tiles.keys().next().value);
+    image.src = basemapTileUrl(layer, z, x, y, state.key);
     return image;
   }
 
   function drawTiles(world, left, top, width, height) {
-    const z = Math.min(19, Math.ceil(zoom));
+    if (!basemap) return;
+    const state = basemap;
+    const z = Math.min(state.provider.maxNativeZoom, Math.ceil(zoom));
     const count = 2 ** z;
     const side = world / count;
     const endX = Math.floor((left + width) / side);
     const endY = Math.min(count - 1, Math.floor((top + height) / side));
-    context.filter = 'grayscale(1) invert(.88) brightness(.74) contrast(.86)';
-    for (let y = Math.max(0, Math.floor(top / side)); y <= endY; y++) {
-      for (let x = Math.floor(left / side); x <= endX; x++) {
-        const image = tileImage(z, (x % count + count) % count, y);
-        if (image.complete && image.naturalWidth) {
+    if (!state.ready && !state.failed && state.timer === null) {
+      state.timer = setTimeout(() => checkFirstFrame(state), 12_000);
+    }
+    let hasBase = false;
+    for (const [index, layer] of state.provider.layers.entries()) {
+      for (let y = Math.max(0, Math.floor(top / side)); y <= endY; y++) {
+        for (let x = Math.floor(left / side); x <= endX; x++) {
+          const image = tileImage(state, layer, z, (x % count + count) % count, y);
+          if (!image.complete || !image.naturalWidth) continue;
           context.drawImage(image, Math.floor(x * side - left), Math.floor(y * side - top), Math.ceil(side) + 1, Math.ceil(side) + 1);
+          if (index === 0) hasBase = true;
         }
       }
     }
-    context.filter = 'none';
+    if (hasBase) markBaseReady(state);
   }
 
   function draw() {
@@ -189,7 +241,17 @@ export function createMap(canvas, onPick) {
   canvas.addEventListener('pointercancel', () => { gesture = null; });
 
   return {
-    set(next, recenter = false) { scene = next; if (!view || recenter) fit(); schedule(); },
+    set(next, recenter = false) {
+      scene = next;
+      if (!scene.live) clearBasemapTimer(basemap);
+      if (!view || recenter) fit();
+      schedule();
+    },
+    setBasemap: useBasemap,
+    centerTile(point, z) {
+      const [x, y] = project(point, tileSize * 2 ** z);
+      return { z, x: Math.floor(x / tileSize), y: Math.floor(y / tileSize) };
+    },
     fit,
     zoomBy(delta) { zoom = Math.max(zoomRange[0], Math.min(zoomRange[1], zoom + delta)); schedule(); },
     pick(active) { picking = active; canvas.classList.toggle('picking', active); },

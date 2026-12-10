@@ -1,4 +1,5 @@
 import { initialCenter, makeDemo } from './demo.mjs';
+import { basemaps, checkTiandituKey, normalizeTiandituKey } from './basemaps.mjs';
 import { createMap } from './map.mjs';
 import { distance, toGpx } from './route.mjs';
 
@@ -16,21 +17,110 @@ const workerUrl = inlineWorker
 const number = new Intl.NumberFormat('zh-CN');
 const demoData = makeDemo(initialCenter);
 const sources = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+const mapSelect = byId('basemap-provider');
+const mapDialog = byId('basemap-dialog');
+const mapKeyInput = byId('tianditu-key');
+const mapKeyStatus = byId('basemap-key-status');
+const savedKeyName = 'radius-ride.tianditu-browser-key';
 const map = createMap(byId('map'), point => {
   writeCenter(point);
   setPicking(false);
   changeSettings();
-});
+}, showBasemap);
 
-let mode = 'demo';
+let mode = '';
 let worker = null;
 let controller = null;
 let pending = 0;
 let seed = 0;
 let cached = null;
 let snapshot = byId('osm-snapshot') ? JSON.parse(byId('osm-snapshot').textContent) : null;
-let scene = { center: initialCenter, radius: 1000, live: false, roads: [], route: [] };
+let scene = { center: initialCenter, radius: 1000, live: true, roads: [], route: [] };
 let best = null;
+let projectMapKey = '';
+let browserMapKey = readSavedMapKey();
+let currentBasemap = null;
+let pendingBasemap = 'tdt';
+let changedBasemap = false;
+let keyValidation = null;
+
+function readSavedMapKey() {
+  try { return normalizeTiandituKey(localStorage.getItem(savedKeyName)); } catch { return ''; }
+}
+
+function storeMapKey(key) {
+  try {
+    if (key) localStorage.setItem(savedKeyName, key);
+    else localStorage.removeItem(savedKeyName);
+  } catch {
+    // Storage can be disabled in a private window or a file preview.
+  }
+}
+
+async function readProjectMapKey() {
+  if (location.protocol === 'file:') return '';
+  const url = location.hostname === 'zjs1925879492.github.io' && location.pathname.startsWith('/radius-ride/')
+    ? 'https://radius-ride.pages.dev/map-config.json'
+    : './map-config.json';
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(3500), credentials: 'omit' });
+    if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
+      return normalizeTiandituKey((await response.json()).tiandituKey);
+    }
+  } catch {
+    // The public configuration is optional. OpenTopoMap works without a key.
+  }
+  return '';
+}
+
+function activeMapKey() {
+  return browserMapKey || projectMapKey;
+}
+
+function showBasemap(selection) {
+  currentBasemap = selection;
+  mapSelect.value = selection.id;
+  updateMapLabels();
+}
+
+function updateMapLabels() {
+  const live = mode === 'live';
+  const attribution = byId('attribution');
+  const notice = byId('basemap-notice');
+  byId('basemap-controls').hidden = !live;
+  if (!live) attribution.textContent = '模拟路网 · 仅供演示';
+  else attribution.innerHTML = currentBasemap?.provider.attribution ?? `路网 ${basemaps.osm.attribution}`;
+
+  const { status: stage, fallbackFrom, provider } = currentBasemap ?? {};
+  let message = '';
+  if (live && stage === 'failed') message = '底图未能加载，轨迹仍可查看。';
+  else if (live && fallbackFrom) {
+    message = stage === 'ready'
+      ? `${basemaps[fallbackFrom].name}暂不可用，已切换到 ${provider.name}。`
+      : `正在尝试备用底图 ${provider.name}…`;
+  }
+  notice.textContent = message;
+  notice.hidden = !message;
+}
+
+function openMapSettings(provider) {
+  pendingBasemap = provider === 'tdtimg' ? 'tdtimg' : 'tdt';
+  mapKeyInput.value = '';
+  mapKeyStatus.textContent = '';
+  byId('clear-tianditu-key').hidden = !browserMapKey;
+  mapDialog.showModal();
+}
+
+function selectBasemap(id) {
+  const key = activeMapKey();
+  if (basemaps[id].needsKey && !key) {
+    mapSelect.value = currentBasemap?.id ?? 'topo';
+    openMapSettings(id);
+    return;
+  }
+  changedBasemap = true;
+  map.setBasemap(id, key);
+}
 
 function meters(value) {
   return `${number.format(Math.round(value))} m`;
@@ -95,17 +185,7 @@ function setMode(next) {
   latInput.disabled = !live;
   lonInput.disabled = !live;
   byId('data-label').textContent = live ? 'OpenStreetMap 路网' : '模拟路网';
-  const attribution = byId('attribution');
-  if (live) {
-    const link = document.createElement('a');
-    link.href = 'https://www.openstreetmap.org/copyright';
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = '© OpenStreetMap contributors';
-    attribution.replaceChildren(link);
-  } else {
-    attribution.textContent = '模拟路网 · 仅供演示';
-  }
+  updateMapLabels();
   setPicking(false);
   changeSettings();
   findLoop();
@@ -194,6 +274,48 @@ byId('pick').addEventListener('click', () => setPicking(byId('pick').getAttribut
 byId('zoom-in').addEventListener('click', () => map.zoomBy(1));
 byId('zoom-out').addEventListener('click', () => map.zoomBy(-1));
 byId('fit').addEventListener('click', () => map.fit());
+mapSelect.addEventListener('change', () => selectBasemap(mapSelect.value));
+byId('basemap-settings').addEventListener('click', () => openMapSettings(currentBasemap?.id));
+byId('close-basemap-dialog').addEventListener('click', () => mapDialog.close());
+mapDialog.addEventListener('close', () => {
+  keyValidation?.abort();
+  keyValidation = null;
+  byId('save-tianditu-key').disabled = false;
+  mapKeyInput.value = '';
+});
+byId('clear-tianditu-key').addEventListener('click', () => {
+  keyValidation?.abort();
+  browserMapKey = '';
+  storeMapKey('');
+  selectBasemap(projectMapKey ? 'tdt' : 'topo');
+  mapDialog.close();
+});
+byId('basemap-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (keyValidation) return;
+  const key = normalizeTiandituKey(mapKeyInput.value);
+  if (!key) { mapKeyStatus.textContent = '请填写天地图浏览器端 Key。'; return; }
+  const validation = new AbortController();
+  keyValidation = validation;
+  const save = byId('save-tianditu-key');
+  save.disabled = true;
+  mapKeyStatus.textContent = '正在验证底图和中文注记…';
+  try {
+    await checkTiandituKey(key, pendingBasemap, map.centerTile(initialCenter, 16), validation.signal);
+    if (validation.signal.aborted || !mapDialog.open) return;
+    browserMapKey = key;
+    storeMapKey(key);
+    selectBasemap(pendingBasemap);
+    mapDialog.close();
+  } catch (error) {
+    if (!validation.signal.aborted) mapKeyStatus.textContent = error?.name === 'TimeoutError' ? '瓦片请求超时，请重试。' : error.message;
+  } finally {
+    if (keyValidation === validation) {
+      keyValidation = null;
+      save.disabled = false;
+    }
+  }
+});
 radiusInput.addEventListener('input', changeSettings);
 latInput.addEventListener('input', changeSettings);
 lonInput.addEventListener('input', changeSettings);
@@ -206,5 +328,9 @@ download.addEventListener('click', () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 });
-map.set(scene, true);
-findLoop();
+if (browserMapKey) map.setBasemap('tdt', browserMapKey);
+setMode('live');
+readProjectMapKey().then(key => {
+  projectMapKey = key;
+  if (!changedBasemap && !browserMapKey) map.setBasemap(key ? 'tdt' : 'topo', key);
+});
