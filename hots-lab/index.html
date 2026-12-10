@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HOTS 小实验</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f5f3ee; --surface: #fffdfa; --ink: #24251f; --muted: #605e55;
+    --line: #dcd8cc; --orange: #ad3e2a; --green: #2d604e; --light-green: #e7efe7;
+    font: 16px/1.6 "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+    line-break: strict;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); }
+  a { color: var(--green); text-underline-offset: .22em; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
+  button:disabled { opacity: .55; cursor: default; }
+  [hidden] { display: none !important; }
+  .wrap { width: min(1320px, calc(100% - 2 * clamp(16px, 4vw, 48px))); margin-inline: auto; }
+  header { display: flex; align-items: center; gap: 24px; justify-content: space-between; min-height: 64px; border-bottom: 1px solid var(--line); }
+  .brand { color: var(--ink); font-weight: 700; text-decoration: none; }
+  .brand span { color: var(--green); }
+  nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  nav a { color: var(--muted); text-decoration: none; padding: 12px 0; font-size: .875rem; }
+  nav a[aria-current="page"] { color: var(--green); font-weight: 650; box-shadow: inset 0 -2px var(--green); }
+  main { padding-block: clamp(24px, 4vw, 48px) 64px; }
+  main > section { scroll-margin-block-start: 120px; }
+  .intro { display: flex; justify-content: space-between; align-items: end; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 24px; }
+  h1, h2, h3, p { margin: 0; }
+  .eyebrow { color: var(--muted); font-size: .8125rem; font-weight: 500; }
+  h1 { font-size: clamp(2rem, 4.5vw, 3.25rem); font-weight: 650; letter-spacing: -.018em; line-height: 1.2; margin: 4px 0 8px; text-wrap: balance; }
+  h2 { font-size: 1.125rem; font-weight: 650; }
+  .quiet { color: var(--muted); font-size: .89rem; }
+  .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+  #mechanics .split { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .panel { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: clamp(16px, 2vw, 24px); min-width: 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .spaced { justify-content: space-between; }
+  .stack { display: grid; gap: 16px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); text-decoration: none; color: var(--ink); font-size: .875rem; }
+  .btn:hover:not(:disabled) { border-color: var(--ink); }
+  .btn.primary { background: var(--green); border-color: var(--green); color: white; font-weight: 650; }
+  .btn[aria-pressed="true"] { border-color: var(--green); background: var(--light-green); }
+  input[type="text"], input[type="number"], input[type="time"] { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 8px 12px; }
+  label span { display: block; margin-bottom: 4px; font-size: .875rem; font-weight: 600; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  #photo .fields { grid-template-columns: minmax(84px, 1fr) minmax(0, 3fr); }
+  #year, #photo-count, #overall-score, .route dd { font-variant-numeric: tabular-nums; }
+  .photo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .month { position: relative; min-width: 0; }
+  .month-pick { width: 100%; aspect-ratio: 1; display: block; border: 1px dashed #aaa79a; border-radius: 8px; background: var(--paper); position: relative; padding: 0; overflow: hidden; }
+  .month-pick:hover:not(:disabled) { border-color: var(--green); background: var(--light-green); }
+  .month-pick img { object-fit: cover; width: 100%; height: 100%; display: block; }
+  .month-tag { position: absolute; left: 5px; bottom: 5px; background: var(--surface); border-radius: 4px; padding: 0 4px; font-size: .7rem; font-weight: 650; }
+  .month-plus { color: var(--green); font-size: 1.6rem; }
+  .remove { position: absolute; top: 5px; right: 5px; width: 27px; height: 27px; border: 0; border-radius: 50%; background: var(--surface); color: var(--ink); line-height: 1; }
+  .preview-stage { background: #ebe8df; border-radius: 8px; display: grid; place-items: center; padding: clamp(12px, 3vw, 32px); }
+  #poster { width: min(100%, 360px); height: auto; display: block; border: 1px solid #d5cdbb; box-shadow: 0 4px 16px #29261c1a; }
+  .lesson-picker { margin-bottom: 16px; }
+  #diagram { width: 100%; height: auto; display: block; border-radius: 10px; background: #eeeee5; }
+  .caption { margin-top: 12px; }
+  .options { display: grid; gap: 8px; }
+  .option { text-align: left; display: block; width: 100%; }
+  .option.correct { border-color: var(--green); background: var(--light-green); }
+  .option.incorrect { border-color: var(--orange); background: #f9e9e3; }
+  .answer-note { padding: 12px 14px; border-left: 3px solid var(--green); background: var(--light-green); border-radius: 4px; }
+  .answer-note.wrong { border-color: var(--orange); background: #f9e9e3; }
+  .answer-note strong { display: block; }
+  .trip-layout { display: grid; grid-template-columns: minmax(264px, 1fr) minmax(0, 2.4fr); gap: 20px; align-items: start; }
+  .plan-form .fields label:first-child, .plan-form details .fields label { grid-column: 1 / -1; }
+  .plan-form .row a { font-size: .875rem; }
+  .plan-form details { border-top: 1px solid var(--line); padding-top: 12px; }
+  .plan-form details .fields { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--green); }
+  .plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  .route { display: grid; align-content: start; gap: 12px; }
+  .route.outside { background: #efede7; }
+  .route .badge { color: var(--green); font-size: .8125rem; font-weight: 600; }
+  .route.outside .badge { color: #782e24; }
+  .route dl { margin: 0; display: grid; gap: 8px; }
+  .route dl div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; font-size: .86rem; }
+  .route dt { color: var(--muted); }
+  .route dd { margin: 0; overflow-wrap: anywhere; }
+  .route a, .sources a { font-size: .83rem; }
+  .sources { margin-top: 12px; font-weight: 600; }
+  @media (max-width: 920px) { .trip-layout { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 650px) {
+    header { align-items: start; justify-content: center; flex-direction: column; gap: 4px; padding-top: 12px; }
+    nav { gap: 16px; }
+    .split, #mechanics .split, .plan-grid { grid-template-columns: minmax(0, 1fr); }
+    .intro { margin-bottom: 20px; }
+    main > section { scroll-margin-block-start: 136px; }
+    #poster { width: min(100%, 280px); }
+  }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <a class="brand" href="#photo">HOTS<span> / </span>小实验</a>
+  <nav aria-label="选择工具">
+    <a href="#photo" aria-current="page">一月一张</a>
+    <a href="#mechanics">读图训练</a>
+    <a href="#trips">出游安排</a>
+  </nav>
+</header>
+<main class="wrap">
+  <section id="photo" aria-labelledby="photo-title">
+    <div class="intro"><div><h1 id="photo-title">一月一张</h1><p>每月选一张照片，做成一张年度海报。</p></div></div>
+    <div class="split">
+      <div class="panel stack">
+        <div class="fields">
+          <label><span>年份</span><input id="year" type="number" value="2026" min="1900" max="2100" step="1" required></label>
+          <label><span>海报副标题</span><input id="poster-subtitle" type="text" maxlength="24" placeholder="比如：我见过的十二个月"></label>
+        </div>
+        <div class="row spaced"><h2>选择照片</h2><span id="photo-count" class="quiet" aria-live="polite">0 / 12</span></div>
+        <div id="month-slots" class="photo-grid"></div>
+        <input id="image-picker" type="file" accept="image/*" hidden>
+        <input id="batch-picker" type="file" accept="image/*" multiple hidden>
+        <div class="row">
+          <button class="btn" id="batch-button" type="button">批量添加</button>
+          <button class="btn" id="demo-button" type="button">填充示例</button>
+          <button class="btn" id="clear-demo" type="button" hidden>移除示例</button>
+        </div>
+        <p class="quiet" id="photo-message" role="status">照片在本机处理。批量添加时按文件顺序填入空月份。</p>
+      </div>
+      <div class="panel poster-panel stack">
+        <div class="row spaced"><h2>海报预览</h2><button id="export-button" class="btn primary" type="button" disabled>下载 PNG</button></div>
+        <div class="preview-stage">
+          <canvas id="poster" width="1080" height="1440" role="img" aria-label="年度照片十二宫格海报预览"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="mechanics" aria-labelledby="mechanics-title" hidden>
+    <div class="intro"><div><p class="eyebrow">工程力学 · 第 8 章 / 第 10 章</p><h1 id="mechanics-title">读图训练</h1><p>先圈研究对象，选对方向，再写第一条方程。</p></div><p id="overall-score" class="quiet" aria-live="polite"></p></div>
+    <div id="lesson-picker" class="row lesson-picker" aria-label="题型"></div>
+    <div class="split">
+      <div class="panel"><canvas id="diagram" width="760" height="420" role="img"></canvas><p id="diagram-caption" class="quiet caption"></p></div>
+      <div class="panel stack">
+        <div><p id="step-label" class="eyebrow"></p><h2 id="question" tabindex="-1"></h2></div>
+        <div id="answers" class="options"></div>
+        <div id="answer-feedback" class="answer-note" role="status" hidden></div>
+        <div class="row"><button id="reveal" class="btn" type="button">看解析</button><button id="next-step" class="btn primary" type="button" disabled>下一步</button><button id="reset-lesson" class="btn" type="button">重练本题</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="trips" aria-labelledby="trip-title" hidden>
+    <div class="intro"><div><p class="eyebrow">河海大学常州校区出发</p><h1 id="trip-title">出游安排</h1><p>把进站、接驳和回校一起算进去，看看当天能在市区待多久。</p></div></div>
+    <div class="trip-layout">
+      <form id="plan-form" class="panel stack plan-form">
+        <div class="fields">
+          <label><span>交通预算（元）</span><input id="trip-budget" type="number" min="0" max="2000" value="120" required></label>
+          <label><span>最早离校</span><input id="earliest" type="time" value="07:00" required></label>
+          <label><span>最晚回校</span><input id="latest" type="time" value="21:00" required></label>
+        </div>
+        <details>
+          <summary>修改校区接驳和进站预留</summary>
+          <div class="fields">
+            <label><span>校区 ↔ 金坛站（分钟 / 单程）</span><input id="campus-minutes" type="number" min="0" max="180" value="40" required></label>
+            <label><span>校区接驳（元 / 单程）</span><input id="campus-cost" type="number" min="0" max="300" value="5" step="0.5" required></label>
+            <label><span>每次进站预留（分钟）</span><input id="station-buffer" type="number" min="0" max="120" value="25" required></label>
+          </div>
+        </details>
+        <div class="row"><button type="submit" class="btn primary">计算方案</button><a href="https://www.12306.cn/" target="_blank" rel="noopener">去 12306 核对实际日期</a></div>
+      </form>
+      <div>
+        <p class="quiet">使用 2026 年 12 月查到的公开参考时刻表。部分票价及市区接驳为估算，交通费不含餐饮和门票。实际出发前请查目标日期的开行、余票及末班接驳。</p>
+        <p id="trip-summary" role="status" class="sources"></p>
+        <div id="route-results" class="plan-grid"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const byId = (id) => document.getElementById(id);
+const links = Array.from(document.querySelectorAll("nav a"));
+
+function showView() {
+  const target = links.find((link) => link.hash === location.hash)?.hash || "#photo";
+  for (const link of links) {
+    const selected = link.hash === target;
+    byId(link.hash.slice(1)).hidden = !selected;
+    if (selected) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+}
+
+window.addEventListener("hashchange", showView);
+showView();
+
+/* Annual photo poster */
+const monthSlots = byId("month-slots");
+const poster = byId("poster");
+const photoMessage = byId("photo-message");
+const photoEntries = Array(12).fill(null);
+const palettes = [
+  ["#794343", "#e4a47d", "#302c3f"], ["#386957", "#b4be98", "#e0bc78"],
+  ["#446581", "#afc4ce", "#764648"], ["#9a5f45", "#e5c68b", "#7c875b"],
+  ["#496b47", "#c3cf93", "#e0bb78"], ["#8f7157", "#edd2a8", "#446159"],
+  ["#276770", "#a2ccba", "#efb36d"], ["#845753", "#e8b7ac", "#596470"],
+  ["#4a695a", "#d3bf87", "#aa603b"], ["#91714a", "#ebc57d", "#6b4d45"],
+  ["#5c6280", "#c0b6c0", "#9a716b"], ["#39494c", "#98bab4", "#d2ad78"],
+];
+let photoBusy = false;
+let selectedMonth = 0;
+
+function drawCropped(context, image, x, y, width, height) {
+  const scale = Math.max(width / image.width, height / image.height);
+  const sourceWidth = width / scale;
+  const sourceHeight = height / scale;
+  context.drawImage(image, (image.width - sourceWidth) / 2, (image.height - sourceHeight) / 2,
+    sourceWidth, sourceHeight, x, y, width, height);
+}
+
+function drawPoster() {
+  const ctx = poster.getContext("2d");
+  ctx.fillStyle = "#faf4e8";
+  ctx.fillRect(0, 0, 1080, 1440);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#29372d";
+  ctx.font = '700 104px "Microsoft YaHei", sans-serif';
+  const year = byId("year");
+  ctx.fillText(year.validity.valid ? year.value : "2026", 62, 132);
+  ctx.font = '600 41px "Microsoft YaHei", sans-serif';
+  ctx.fillText("一月一张", 66, 204);
+  ctx.font = '28px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = "#554e40";
+  ctx.fillText(byId("poster-subtitle").value.trim() || "我的十二个月", 66, 254, 948);
+
+  photoEntries.forEach((entry, index) => {
+    const x = 66 + (index % 3) * 320;
+    const y = 294 + Math.floor(index / 3) * 267;
+    if (entry) drawCropped(ctx, entry.image, x, y, 308, 223);
+    else {
+      ctx.fillStyle = "#ede8da";
+      ctx.fillRect(x, y, 308, 223);
+    }
+    ctx.font = '23px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = "#554e40";
+    ctx.fillText(`${String(index + 1).padStart(2, "0")} 月`, x, y + 254);
+  });
+
+  ctx.fillStyle = "#bcb49e";
+  ctx.fillRect(66, 1374, 948, 2);
+  ctx.fillStyle = "#554e40";
+  ctx.font = '20px "Microsoft YaHei", sans-serif';
+  ctx.fillText("HOTS / 一月一张", 66, 1410);
+  if (photoEntries.some((entry) => entry?.demo)) {
+    ctx.textAlign = "right";
+    ctx.fillText("含示例图", 1014, 1410);
+  }
+}
+
+function updatePhotos() {
+  const count = photoEntries.filter(Boolean).length;
+  const hasDemo = photoEntries.some((entry) => entry?.demo);
+  byId("photo-count").textContent = `${count} / 12`;
+  byId("clear-demo").hidden = !hasDemo;
+  byId("clear-demo").disabled = photoBusy;
+  byId("batch-button").disabled = photoBusy || count === 12;
+  byId("demo-button").disabled = photoBusy || count === 12;
+  byId("export-button").disabled = photoBusy || !count || !byId("year").validity.valid;
+  for (const [index, month] of Array.from(monthSlots.children).entries()) {
+    const entry = photoEntries[index];
+    const [pick, remove] = month.children;
+    const [thumbnail, plus] = pick.children;
+    pick.disabled = photoBusy;
+    pick.setAttribute("aria-label", `${entry ? "更换" : "添加"}${index + 1}月照片`);
+    thumbnail.hidden = !entry;
+    plus.hidden = Boolean(entry);
+    if (entry) thumbnail.src = entry.thumbnail;
+    else thumbnail.removeAttribute("src");
+    remove.hidden = !entry;
+    remove.disabled = photoBusy;
+  }
+  drawPoster();
+}
+
+function resizePhoto(source) {
+  const width = source.naturalWidth || source.width;
+  const height = source.naturalHeight || source.height;
+  const scale = Math.min(1, 960 / Math.max(width, height));
+  const image = document.createElement("canvas");
+  image.width = Math.max(1, Math.round(width * scale));
+  image.height = Math.max(1, Math.round(height * scale));
+  image.getContext("2d").drawImage(source, 0, 0, image.width, image.height);
+  return image;
+}
+
+function makeEntry(image, demo = false) {
+  const thumbnail = document.createElement("canvas");
+  thumbnail.width = thumbnail.height = 180;
+  drawCropped(thumbnail.getContext("2d"), image, 0, 0, 180, 180);
+  return { image, thumbnail: thumbnail.toDataURL("image/png"), demo };
+}
+
+async function loadPhoto(file) {
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  try {
+    image.src = url;
+    await image.decode();
+    return makeEntry(resizePhoto(image));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function importFiles(files, replacementMonth) {
+  if (!files.length || photoBusy) return;
+  const emptyMonths = photoEntries.flatMap((entry, index) => entry ? [] : [index]);
+  const destinations = replacementMonth === undefined ? emptyMonths : [replacementMonth];
+  photoBusy = true;
+  photoMessage.textContent = "正在读取照片…";
+  updatePhotos();
+  let added = 0;
+  let failed = 0;
+  let ignored = 0;
+  for (const file of files) {
+    if (added === destinations.length) {
+      ignored += 1;
+      continue;
+    }
+    try {
+      photoEntries[destinations[added]] = await loadPhoto(file);
+      added += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  photoBusy = false;
+  const invalid = failed ? ` ${failed} 张无法读取。` : "";
+  const extra = ignored ? ` 空月份已用完，跳过 ${ignored} 张。` : "";
+  photoMessage.textContent = `已添加 ${added} 张。${invalid}${extra}`;
+  updatePhotos();
+}
+
+for (let index = 0; index < photoEntries.length; index += 1) {
+  const cell = document.createElement("div");
+  cell.className = "month";
+  cell.innerHTML = `<button class="month-pick" type="button"><img alt="" hidden><span class="month-plus" aria-hidden="true">+</span><span class="month-tag">${index + 1} 月</span></button><button class="remove" type="button" aria-label="移除${index + 1}月照片" hidden>×</button>`;
+  const [pick, remove] = cell.children;
+  pick.onclick = () => {
+    selectedMonth = index;
+    byId("image-picker").click();
+  };
+  remove.onclick = () => {
+    photoEntries[index] = null;
+    photoMessage.textContent = `已移除 ${index + 1} 月的照片。`;
+    updatePhotos();
+    pick.focus();
+  };
+  monthSlots.append(cell);
+}
+
+byId("batch-button").onclick = () => byId("batch-picker").click();
+for (const id of ["image-picker", "batch-picker"]) {
+  byId(id).addEventListener("change", (event) => {
+    const files = Array.from(event.currentTarget.files);
+    event.currentTarget.value = "";
+    void importFiles(files, id === "image-picker" ? selectedMonth : undefined);
+  });
+}
+
+byId("demo-button").onclick = () => {
+  for (const [index, [deep, sky, sun]] of palettes.entries()) {
+    if (photoEntries[index]) continue;
+    const image = document.createElement("canvas");
+    image.width = 360;
+    image.height = 300;
+    const ctx = image.getContext("2d");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 360, 300);
+    ctx.fillStyle = sun;
+    ctx.beginPath();
+    ctx.arc(85 + (index % 4) * 60, 92 + (index % 3) * 23, 48, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = deep;
+    ctx.beginPath();
+    ctx.moveTo(0, 225);
+    ctx.lineTo(106, 161 + (index % 4) * 16);
+    ctx.lineTo(205, 207);
+    ctx.lineTo(360, 173);
+    ctx.lineTo(360, 300);
+    ctx.lineTo(0, 300);
+    ctx.fill();
+    photoEntries[index] = makeEntry(image, true);
+  }
+  photoMessage.textContent = "空月份已填入示例图。点任一月份可替换。";
+  updatePhotos();
+};
+
+byId("clear-demo").onclick = () => {
+  photoEntries.forEach((entry, index) => {
+    if (entry?.demo) photoEntries[index] = null;
+  });
+  photoMessage.textContent = "已移除示例图。";
+  updatePhotos();
+};
+
+byId("year").oninput = updatePhotos;
+byId("poster-subtitle").oninput = drawPoster;
+byId("export-button").onclick = () => {
+  const filename = `${byId("year").value}-一月一张.png`;
+  poster.toBlob((blob) => {
+    if (!blob) {
+      photoMessage.textContent = "PNG 生成为空，请重试。";
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    photoMessage.textContent = "已生成 1080 × 1440 PNG。";
+  }, "image/png");
+};
+
+updatePhotos();
+
+/* Diagram reading */
+const lessons = [
+  {
+    name: "二力杆", title: "先隔离水平杆，再判断斜杆方向",
+    stem: "水平杆 AB 忽略自重。A 是铰支座，C 是中点，CD 为无重二力杆。B 受 4 kN 向下的力。AC = CB = AD = 2 m。",
+    steps: [
+      { question: "只研究水平杆 AB 时，D 点要不要在受力图上画反力？", options: ["要，D 连接墙面", "不画 D 点，CD 对 AB 的作用力画在 C", "不画 C 和 D，内力都会抵消"], answer: 1, explanation: "研究对象只包含 AB。CD 位于研究对象外，它在 C 对 AB 的作用应计入外力。D 未接触 AB。", hint: "先找外界与 AB 实际接触的位置。" },
+      { question: "对 A 取矩时，C 点的哪个分量能抵消 B 点载荷的力矩？", options: ["向上的竖直分量", "向右的水平分量", "向下的竖直分量"], answer: 0, explanation: "取逆时针为正。作用线通过 A 的水平分量力矩为零。C 的向上分量提供逆时针力矩。", hint: "B 在 A 右边，力向下。先判断它让杆向哪边转。" },
+      { question: "以逆时针为正，CD 受拉还是受压，轴力有多大？", options: ["受拉，8√2 kN", "受压，4√2 kN", "受压，8√2 kN"], answer: 2, explanation: "2 m × N sin 45° − 4 m × 4 kN = 0，得 N = 8√2 kN。杆 CD 从 D 到 C 方向是右上，CD 在 C 把 AB 推向右上，因此受压。", hint: "绕 A 取矩时，C 与 B 的力臂分别是 2 m 和 4 m。" },
+    ],
+  },
+  {
+    name: "简支梁", title: "从支座符号读出反力",
+    stem: "忽略梁自重。A 为平面铰支座，B 为水平地面上的滚动支座。6 kN 竖直载荷作用在 A 右侧 2 m，AB 跨度 6 m。",
+    steps: [
+      { question: "B 点支座在理想条件下提供什么反力？", options: ["水平分量 Bₓ", "竖直分量 Bᵧ", "竖直分量和约束力偶"], answer: 1, explanation: "滚动支座反力沿接触面的法线。地面水平，所以反力竖直。", hint: "想想滚轮沿水平地面还可以往哪个方向移动。" },
+      { question: "想一步求出 Bᵧ，选哪里取矩最省事？", options: ["B 点", "载荷作用点 P", "A 点"], answer: 2, explanation: "Aₓ 与 Aᵧ 的作用线都经过 A。对 A 取矩只留下 Bᵧ 和 6 kN 的载荷，6Bᵧ − 2 × 6 = 0。", hint: "找一个能消掉最多未知力的位置，同时保留 Bᵧ。" },
+      { question: "Bᵧ 和 Aᵧ 的大小分别是多少？", options: ["2 kN、4 kN", "4 kN、2 kN", "3 kN、3 kN"], answer: 0, explanation: "先由力矩平衡得到 Bᵧ = 2 kN，再由 Aᵧ + Bᵧ = 6 kN 得 Aᵧ = 4 kN。载荷更靠近 A，A 的反力更大。", hint: "先算 Bᵧ，再用竖直方向的力平衡。" },
+    ],
+  },
+  {
+    name: "纯滚动", title: "从接触点速度写动能",
+    stem: "均质实心圆轮在固定斜面上从静止向右下方纯滚动。质心下降 0.30 m，取 g = 10 m/s²。",
+    steps: [
+      { question: "轮与固定斜面的接触点 P，此刻相对地面的速度是多少？", options: ["与轮心 C 相同", "等于轮心速度的两倍", "等于零"], answer: 2, explanation: "纯滚动时，P 相对轮心的切向速度与质心平动速度在 P 处抵消，因此 vₚ = 0，速度大小满足 v꜀ = R|ω|。", hint: "把接触点的速度拆成平动和绕质心转动两部分。" },
+      { question: "圆轮速度为 v 时，总动能怎么写？", options: ["½mv²", "¾mv²", "¼mv²"], answer: 1, explanation: "平动动能为 ½mv²；实心圆轮绕质心转动的动能为 ½ × (½mR²) × (v/R)² = ¼mv²。两项相加得到 ¾mv²。", hint: "轮心在移动，轮也在转。两部分动能都要算。" },
+      { question: "质心下降 0.30 m 后，速度大小是多少？", options: ["2.00 m/s", "2.45 m/s", "1.73 m/s"], answer: 0, explanation: "固定斜面上的理想纯滚动接触点瞬时速度为零，接触力不做功。由 mgh = ¾mv² 得 v = √(4gh/3) = 2.00 m/s。", hint: "下降的重力势能全部转化为平动与转动动能。" },
+    ],
+  },
+];
+
+const diagram = byId("diagram");
+const diagramContext = diagram.getContext("2d");
+const ink = "#283229";
+const force = "#ad3e2a";
+const resultColor = "#2d604e";
+let activeLesson = 0;
+let activeStep = 0;
+const attempts = lessons.map((lesson) => lesson.steps.map(() => ({ choice: null, solved: false, revealed: false })));
+
+function line(x1, y1, x2, y2, color = ink, width = 5) {
+  const ctx = diagramContext;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+}
+
+function dot(x, y, color = ink, radius = 7) {
+  const ctx = diagramContext;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, 2 * Math.PI);
+  ctx.fill();
+}
+
+function label(text, x, y, color = ink, size = 25) {
+  diagramContext.fillStyle = color;
+  diagramContext.font = `650 ${size}px "Microsoft YaHei", sans-serif`;
+  diagramContext.fillText(text, x, y);
+}
+
+function arrow(x1, y1, x2, y2, color = force) {
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  line(x1, y1, x2, y2, color, 4);
+  for (const offset of [-0.53, 0.53]) {
+    line(x2, y2, x2 - 17 * Math.cos(angle + offset), y2 - 17 * Math.sin(angle + offset), color, 4);
+  }
+}
+
+function dimension(x1, x2, y, name) {
+  line(x1, y, x2, y, "#7d8273", 2);
+  line(x1, y - 8, x1, y + 8, "#7d8273", 2);
+  line(x2, y - 8, x2, y + 8, "#7d8273", 2);
+  label(name, (x1 + x2) / 2 - 20, y + 29, ink, 21);
+}
+
+function triangleSupport(x, y, rolls) {
+  line(x, y, x - 29, y + 41, ink, 3);
+  line(x, y, x + 29, y + 41, ink, 3);
+  line(x - 29, y + 41, x + 29, y + 41, ink, 3);
+  if (rolls) {
+    dot(x - 15, y + 51, ink, 6);
+    dot(x + 15, y + 51, ink, 6);
+  }
+  const baseline = y + (rolls ? 61 : 46);
+  line(x - 40, baseline, x + 40, baseline, ink, 3);
+}
+
+function drawRod(explained) {
+  line(178, 123, 178, 383, "#838778", 7);
+  line(178, 146, 578, 146);
+  line(178, 346, 378, 146, "#6f796b");
+  dot(178, 146); dot(378, 146); dot(578, 146); dot(178, 346);
+  label("A", 148, 135); label("C", 385, 178); label("B", 592, 143); label("D", 146, 349);
+  arrow(578, 61, 578, 137);
+  label("4 kN", 595, 92, force);
+  dimension(178, 378, 380, "2 m");
+  dimension(378, 578, 380, "2 m");
+  if (explained) {
+    arrow(378, 146, 440, 84, resultColor);
+    label(activeStep === 2 ? "8√2 kN" : "NCD", 451, 86, resultColor, 22);
+  }
+  if (explained && activeStep >= 1) {
+    arrow(378, 146, 378, 81, resultColor);
+    label("竖直分量", 292, 70, resultColor, 19);
+  }
+}
+
+function drawBeam(explained) {
+  const start = 94;
+  const load = 270;
+  const end = 622;
+  const beamY = 213;
+  line(start, beamY, end, beamY, ink, 7);
+  triangleSupport(start, beamY, false);
+  triangleSupport(end, beamY, true);
+  label("A", 67, 205); label("P", 279, 200); label("B", 639, 204);
+  arrow(load, 117, load, 205);
+  label("6 kN", 281, 140, force);
+  dimension(start, load, 335, "2 m");
+  dimension(load, end, 335, "4 m");
+  if (explained) {
+    arrow(end, beamY, end, 127, resultColor);
+    label(activeStep === 2 ? "2 kN" : "Bᵧ", 635, 141, resultColor);
+  }
+  if (explained && activeStep >= 1) {
+    dot(start, beamY, resultColor, 10);
+    if (activeStep === 2) {
+      arrow(start, beamY, start, 112, resultColor);
+      label("4 kN", 105, 130, resultColor);
+    } else label("矩心 A", 109, 293, resultColor, 20);
+  }
+}
+
+function drawWheel(explained) {
+  const ctx = diagramContext;
+  const centerX = 324;
+  const centerY = 168;
+  const radius = 79;
+  line(84, 175, 683, 356, "#747a6d", 5);
+  ctx.fillStyle = "#d9e1d4";
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.stroke();
+  line(centerX, centerY, 301, 244, "#6f796b", 2);
+  dot(centerX, centerY);
+  dot(301, 244);
+  label("C", 334, 161); label("P", 274, 278);
+  if (explained) {
+    label("vₚ = 0", 210, 318, resultColor);
+    arrow(centerX, centerY, 458, 208, resultColor);
+    label(activeStep === 2 ? "v꜀ = 2.00 m/s" : "v꜀", 465, 202, resultColor, 23);
+  }
+}
+
+function renderLesson(focusQuestion = false) {
+  const lesson = lessons[activeLesson];
+  const step = lesson.steps[activeStep];
+  const attempt = attempts[activeLesson][activeStep];
+  const explained = attempt.solved || attempt.revealed;
+  const wrong = !explained && attempt.choice !== null;
+  Array.from(byId("lesson-picker").children).forEach((button, index) => {
+    button.setAttribute("aria-pressed", String(index === activeLesson));
+  });
+  const score = attempts.flat().filter((item) => item.solved).length;
+  byId("overall-score").textContent = `已答对 ${score} / ${attempts.flat().length} 步`;
+  byId("step-label").textContent = `${lesson.name} · 第 ${activeStep + 1} / ${lesson.steps.length} 步`;
+  byId("question").textContent = step.question;
+  byId("diagram-caption").textContent = lesson.stem;
+  diagram.setAttribute("aria-label", `${lesson.title}。${lesson.stem}${explained ? ` ${step.explanation}` : ""}`);
+
+  const answerList = byId("answers");
+  answerList.replaceChildren();
+  for (const [index, option] of step.options.entries()) {
+    const button = document.createElement("button");
+    button.className = "btn option";
+    button.type = "button";
+    button.textContent = option;
+    button.setAttribute("aria-pressed", String(attempt.choice === index));
+    button.disabled = explained;
+    if (explained && index === step.answer) button.classList.add("correct");
+    if (wrong && attempt.choice === index) button.classList.add("incorrect");
+    button.onclick = () => {
+      attempt.choice = index;
+      attempt.solved = index === step.answer;
+      renderLesson();
+      if (attempt.solved) byId("next-step").focus();
+      else answerList.children[index].focus();
+    };
+    answerList.append(button);
+  }
+
+  const feedback = byId("answer-feedback");
+  feedback.hidden = !explained && !wrong;
+  feedback.classList.toggle("wrong", wrong);
+  const heading = document.createElement("strong");
+  heading.textContent = attempt.solved ? "答对了" : wrong ? "再看一眼图" : "解析";
+  feedback.replaceChildren(heading, wrong ? step.hint : step.explanation);
+  byId("reveal").disabled = explained;
+  const next = byId("next-step");
+  const lastStep = activeStep === lesson.steps.length - 1;
+  next.disabled = !explained;
+  next.textContent = lastStep ? (activeLesson === lessons.length - 1 ? "回到第一题" : "下一题") : "下一步";
+
+  diagramContext.clearRect(0, 0, diagram.width, diagram.height);
+  label(lesson.title, 32, 44, ink, 25);
+  [drawRod, drawBeam, drawWheel][activeLesson](explained);
+  if (focusQuestion) byId("question").focus();
+}
+
+for (const [index, lesson] of lessons.entries()) {
+  const button = document.createElement("button");
+  button.className = "btn";
+  button.type = "button";
+  button.textContent = lesson.name;
+  button.onclick = () => {
+    activeLesson = index;
+    const pending = attempts[index].findIndex((attempt) => !attempt.solved && !attempt.revealed);
+    activeStep = pending < 0 ? 0 : pending;
+    renderLesson(true);
+  };
+  byId("lesson-picker").append(button);
+}
+
+byId("reveal").onclick = () => {
+  attempts[activeLesson][activeStep].revealed = true;
+  renderLesson();
+  byId("next-step").focus();
+};
+
+byId("next-step").onclick = () => {
+  activeStep += 1;
+  if (activeStep === lessons[activeLesson].steps.length) {
+    activeLesson = (activeLesson + 1) % lessons.length;
+    activeStep = 0;
+  }
+  renderLesson(true);
+};
+
+byId("reset-lesson").onclick = () => {
+  attempts[activeLesson] = lessons[activeLesson].steps.map(() => ({ choice: null, solved: false, revealed: false }));
+  activeStep = 0;
+  renderLesson(true);
+};
+
+renderLesson();
+
+/* Day trip calculator */
+const routes = [
+  {
+    city: "句容", station: "句容站", center: "句容城区", localMinutes: 25, localCost: 6,
+    outbound: [["G3273", "10:04", "10:18", 18], ["G7173", "12:15", "12:29", 18]],
+    inbound: [["G1746", "15:12", "15:26", 18], ["C3198", "19:33", "19:47", 18], ["G3329", "20:40", "20:54", 18]],
+    source: ["https://gaotie.bmgjx.com/jintan/jurong/", "https://gaotie.bmgjx.com/jurong/jintan/"],
+  },
+  {
+    city: "常州", station: "武进站", center: "武进城区", localMinutes: 35, localCost: 8,
+    outbound: [["G7113", "09:32", "09:44", 21], ["G7155", "13:37", "13:50", 21]],
+    inbound: [["G2819", "17:56", "18:08", 21], ["G1783", "18:07", "18:20", 21], ["C3695", "18:34", "18:47", 21]],
+    source: ["https://www.gaotie.com.cn/lieche/jintan-wujin.html", "https://www.gaotie.com.cn/lieche/wujin-jintan.html"],
+  },
+  {
+    city: "南京", station: "南京南站", center: "南京主城", localMinutes: 40, localCost: 12,
+    outbound: [["G548", "08:14", "08:40", 39], ["D2217", "09:21", "09:52", 44]],
+    inbound: [["G751", "18:30", "18:56", 51], ["G8973", "18:55", "19:20", 47], ["D3089", "19:49", "20:22", 43]],
+    source: ["https://train.qunar.com/train/tickets/jintan-to-nanjingnan", "https://www.gaotie.com.cn/lieche/nanjingnan-jintan.html"],
+  },
+];
+
+function minutes(time) {
+  const [hour, minute] = time.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+function clock(time) {
+  const minuteOfDay = ((time % 1440) + 1440) % 1440;
+  const hour = String(Math.floor(minuteOfDay / 60)).padStart(2, "0");
+  const minute = String(minuteOfDay % 60).padStart(2, "0");
+  return `${time < 0 ? "前一天 " : time >= 1440 ? "次日 " : ""}${hour}:${minute}`;
+}
+
+function duration(time) {
+  if (time < 60) return `${time} 分钟`;
+  return `${Math.floor(time / 60)} 小时 ${time % 60} 分钟`;
+}
+
+function planOptions(route, settings) {
+  const options = [];
+  for (const out of route.outbound) {
+    for (const back of route.inbound) {
+      const leave = minutes(out[1]) - settings.buffer - settings.campusMinutes;
+      const atCenter = minutes(out[2]) + route.localMinutes;
+      const leaveCenter = minutes(back[1]) - settings.buffer - route.localMinutes;
+      const home = minutes(back[2]) + settings.campusMinutes;
+      const freeTime = leaveCenter - atCenter;
+      if (freeTime <= 0) continue;
+      const cost = out[3] + back[3] + 2 * settings.campusCost + route.localCost;
+      const conflicts = [];
+      if (cost > settings.budget) conflicts.push(`超预算 ¥${cost - settings.budget}`);
+      if (leave < settings.earliest) conflicts.push(`需提前 ${duration(settings.earliest - leave)} 离校`);
+      if (home > settings.latest) conflicts.push(`回校晚 ${duration(home - settings.latest)}`);
+      options.push({ route, out, back, leave, home, atCenter, leaveCenter, freeTime, cost, conflicts });
+    }
+  }
+  return options.sort(comparePlans);
+}
+
+function comparePlans(first, second) {
+  return first.conflicts.length - second.conflicts.length || second.freeTime - first.freeTime || first.cost - second.cost;
+}
+
+function routeCard(plan, settings) {
+  const { route, out, back, leave, home, atCenter, leaveCenter, freeTime, cost, conflicts } = plan;
+  const card = document.createElement("article");
+  card.className = `panel route${conflicts.length ? " outside" : ""}`;
+  const status = conflicts.length ? conflicts.join(" · ") : `符合条件 · 预计 ¥${cost}`;
+  card.innerHTML = `<div class="badge">${status}</div><h2>${route.city} · ${route.station}</h2>
+    <p>${route.center}可停留 <strong>${duration(freeTime)}</strong></p>
+    <dl>
+      <div><dt>离校／回校</dt><dd>${clock(leave)} → ${clock(home)}</dd></div>
+      <div><dt>去程 ${out[0]}</dt><dd>金坛 ${out[1]} → ${out[2]}</dd></div>
+      <div><dt>返程 ${back[0]}</dt><dd>${back[1]} → 金坛 ${back[2]}</dd></div>
+      <div><dt>市区时段</dt><dd>${clock(atCenter)}–${clock(leaveCenter)}，站到城区单程预留 ${route.localMinutes} 分钟</dd></div>
+      <div><dt>交通估算</dt><dd>列车 ¥${out[3] + back[3]} + 校区接驳 ¥${2 * settings.campusCost} + 市内 ¥${route.localCost} = ¥${cost}</dd></div>
+    </dl>
+    <div class="row"><a href="${route.source[0]}" target="_blank" rel="noopener">去程参考 ↗</a><a href="${route.source[1]}" target="_blank" rel="noopener">返程参考 ↗</a></div>`;
+  return card;
+}
+
+function updateTripPlan(event) {
+  event?.preventDefault();
+  const settings = {
+    budget: byId("trip-budget").valueAsNumber,
+    earliest: minutes(byId("earliest").value), latest: minutes(byId("latest").value),
+    buffer: byId("station-buffer").valueAsNumber,
+    campusMinutes: byId("campus-minutes").valueAsNumber, campusCost: byId("campus-cost").valueAsNumber,
+  };
+  const summary = byId("trip-summary");
+  const results = byId("route-results");
+  results.replaceChildren();
+  if (settings.earliest >= settings.latest) {
+    summary.textContent = "当天往返的回校时间需要晚于离校时间。";
+    return;
+  }
+  const plans = routes.map((route) => planOptions(route, settings)[0]).filter(Boolean).sort(comparePlans);
+  if (!plans.length) {
+    summary.textContent = "参考车次扣除进站和接驳后，没有剩余的市区时间。";
+    return;
+  }
+  const fits = plans.filter((plan) => !plan.conflicts.length).length;
+  summary.textContent = fits ? `${fits} / ${routes.length} 个目的地符合条件，按市区停留时长排序。` : "参考车次中没有同时满足预算和时间的组合，下面标明各目的地未满足的条件。";
+  results.append(...plans.map((plan) => routeCard(plan, settings)));
+}
+
+byId("plan-form").addEventListener("submit", updateTripPlan);
+updateTripPlan();
+</script>
+</body>
+</html>
